@@ -2,14 +2,14 @@
 // Copyright (c) 2026, Liam Pohlmann
 // Copyright (c) 2026, nekRT
 
-#include "utils/legendre_polynomials.h"
+#include "math/legendre_polynomials.h"
 
 #include <gtest/gtest.h>
 
 #include <cmath>
 
+#include "math/numerics.h"
 #include "utils/errors.h"
-#include "utils/numerics.h"
 
 namespace nekrt {
 

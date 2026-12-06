@@ -14,13 +14,13 @@
 #include "bcs/boundary.h"
 #include "materials/material.h"
 #include "materials/material_bank.h"
+#include "math/legendre_polynomials.h"
 #include "quadrature/quadrature.h"
 #include "regions/region.h"
 #include "sources/source.h"
 #include "spatial/spectral_element_space.h"
 #include "utils/errors.h"
 #include "utils/input_parameters.h"
-#include "utils/legendre_polynomials.h"
 #include "utils/output.h"
 
 using namespace mfem;

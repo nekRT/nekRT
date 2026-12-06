@@ -5,8 +5,8 @@
 
 #include <mfem.hpp>
 
+#include "math/legendre_polynomials.h"
 #include "utils/errors.h"
-#include "utils/legendre_polynomials.h"
 
 namespace nekrt {
 

@@ -8,8 +8,8 @@
  * https://numphyspy.org/.
  */
 
-#ifndef NEKRT_UTILS_LEGENDRE_POLYNOMIALS_H_
-#define NEKRT_UTILS_LEGENDRE_POLYNOMIALS_H_
+#ifndef NEKRT_MATH_LEGENDRE_POLYNOMIALS_H_
+#define NEKRT_MATH_LEGENDRE_POLYNOMIALS_H_
 
 #include <mfem.hpp>
 
@@ -180,4 +180,4 @@ double ApproximateLegendrePrimeRoot(const int n, const int k);
 double LegendreExpansionCoefficient(const int m, const double mu);
 }  // namespace nekrt
 
-#endif  // NEKRT_UTILS_LEGENDRE_POLYNOMIALS_H_
+#endif  // NEKRT_MATH_LEGENDRE_POLYNOMIALS_H_

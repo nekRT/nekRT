@@ -3,7 +3,4 @@
 
 #include "math/associated_legendre_polynomials.h"
 
-namespace nekrt {
-
-}
-
+namespace nekrt {}

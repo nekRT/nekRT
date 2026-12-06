@@ -5,12 +5,12 @@
 
 #include <numbers>
 
+#include "math/numerics.h"
 #include "quadrature/gauss_legendre.h"
 #include "quadrature/gauss_lobatto_legendre.h"
 #include "quadrature/trapezoid.h"
 #include "utils/errors.h"
 #include "utils/input_parameters.h"
-#include "utils/numerics.h"
 
 namespace nekrt {
 QuadSet1D Create1DQuadSet(const QuadSetParams& quad_set_params) {

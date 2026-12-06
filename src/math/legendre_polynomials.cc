@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: BSD-3-Clause
 // Copyright (c) 2026, nekRT
 
-#include "utils/legendre_polynomials.h"
+#include "math/legendre_polynomials.h"
 
 #include <cmath>
 
+#include "math/numerics.h"
 #include "utils/errors.h"
-#include "utils/numerics.h"
 
 namespace nekrt {
 
