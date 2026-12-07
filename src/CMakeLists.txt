@@ -10,7 +10,9 @@ add_library(
 	quadrature/quadrature.cc
 	utils/errors.cc
 	utils/input_parameters.cc
-	utils/legendre_polynomials.cc
+	math/associated_legendre_polynomials.cc
+	math/legendre_polynomials.cc
+	math/spherical_harmonics.cc
 	utils/output.cc
 	materials/material.cc
 	materials/material_bank.cc

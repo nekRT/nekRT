@@ -4,9 +4,9 @@
 
 #include "quadrature/gauss_legendre.h"
 
+#include "math/legendre_polynomials.h"
+#include "math/numerics.h"
 #include "utils/errors.h"
-#include "utils/legendre_polynomials.h"
-#include "utils/numerics.h"
 
 namespace nekrt {
 

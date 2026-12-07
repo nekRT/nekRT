@@ -16,12 +16,12 @@
 
 #include "../tests/constants.h"
 #include "helpers.h"
+#include "math/numerics.h"
 #include "quadrature/gauss_legendre.h"
 #include "quadrature/gauss_lobatto_legendre.h"
 #include "quadrature/trapezoid.h"
 #include "utils/errors.h"
 #include "utils/input_parameters.h"
-#include "utils/numerics.h"
 
 namespace nekrt {
 

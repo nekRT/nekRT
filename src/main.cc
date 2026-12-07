@@ -14,13 +14,13 @@
 #include "bcs/boundary.h"
 #include "materials/material.h"
 #include "materials/material_bank.h"
+#include "math/legendre_polynomials.h"
 #include "quadrature/quadrature.h"
 #include "regions/region.h"
 #include "sources/source.h"
 #include "spatial/spectral_element_space.h"
 #include "utils/errors.h"
 #include "utils/input_parameters.h"
-#include "utils/legendre_polynomials.h"
 #include "utils/output.h"
 
 using namespace mfem;
@@ -144,12 +144,14 @@ int main(int argc, char** argv) {
                 if (element_materials[j] == i) {
                   for (auto m = 0; m < element_material.n_legendre_moments;
                        m++) {
-                    sources[g * angular_quad_set.n_nodes + n] +=
-                        nekrt::LegendreExpansionCoefficient(m,
-                                                            scattering_cosine) *
-                        nekrt::GetScatterMoment(m, g_prime, g, element_material,
-                                                material_bank.n_groups()) *
-                        quadrature_weight * psi;
+                    // sources[g * angular_quad_set.n_nodes + n] +=
+                    //     nekrt::LegendreExpansionCoefficient(m,
+                    //                                         scattering_cosine)
+                    //                                         *
+                    //     nekrt::GetScatterMoment(m, g_prime, g,
+                    //     element_material,
+                    //                             material_bank.n_groups()) *
+                    //     quadrature_weight * psi;
                   }
                 }
               }
