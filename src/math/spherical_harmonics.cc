@@ -75,4 +75,15 @@ void SphericalHarmonics::ComputeHarmonics(const double azimuth,
 
 void SphericalHarmonics::ResetMoments() { moments_ = 0.0; }
 
+double SphericalHarmonics::DirectSHT(const double azimuth,
+                                     const double cos_polar) {
+  ComputeHarmonics(azimuth, cos_polar);
+  double sum = 0.0;
+  for (auto l = 0; l <= L_max_; l++) {
+    for (auto m = -l; m <= l; m++)
+      sum += moments_[FlatIndex(l, m)] * harmonics_[FlatIndex(l, m)];
+  }
+  return sum;
+}
+
 }  // namespace nekrt

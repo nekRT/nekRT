@@ -61,6 +61,20 @@ class SphericalHarmonics {
    */
   const mfem::Vector& moments() const { return moments_; }
 
+  /**
+   * @brief Evaluate the expanded function at a given point on the unit sphere
+   * using a direction summation:
+   *
+   * \f[
+   * f(\Omega)\approx \sum_{l=0}^{L_{max}}\sum_{m=-l}^{l}f_{lm}Y_{lm}(\Omega)
+   * \f]
+   *
+   * @param azimuth Azimuthal angle
+   * @param cos_polar Cosine of polar angle
+   * @return double
+   */
+  double DirectSHT(const double azimuth, const double cos_polar);
+
  private:
   /// @brief Maximum spherical harmonic degree
   const int L_max_;
