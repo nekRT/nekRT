@@ -75,6 +75,15 @@ class SphericalHarmonics {
    */
   double DirectSHT(const double azimuth, const double cos_polar);
 
+  /**
+   * @brief Add a given value to the l,m spherical harmonic moment.
+   *
+   * @param l Degree
+   * @param m Order
+   * @param value Value to be added
+   */
+  void AddToMoment(const int l, const int m, const double value);
+
  private:
   /// @brief Maximum spherical harmonic degree
   const int L_max_;

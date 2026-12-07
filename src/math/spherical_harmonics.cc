@@ -86,4 +86,9 @@ double SphericalHarmonics::DirectSHT(const double azimuth,
   return sum;
 }
 
+void SphericalHarmonics::AddToMoment(const int l, const int m,
+                                     const double value) {
+  harmonics_[FlatIndex(l, m)] += value;
+}
+
 }  // namespace nekrt
