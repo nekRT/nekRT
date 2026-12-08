@@ -84,6 +84,32 @@ class SphericalHarmonics {
    */
   void AddToMoment(const int l, const int m, const double value);
 
+  /**
+   * @brief Adds a single value contribution to the spherical harmonics moments.
+   * For example, for a degree-2 expansion, we have:
+   *
+   * \f[
+   * \begin{aligned}
+   * &f_{00}&=&w_1f(\Omega_1)+Y_{00}(\Omega_1)+w_2f(\Omega_2)+Y_{00}(\Omega_2)+w_3f(\Omega_3)+Y_{00}(\Omega_3)
+   * \\
+   * &f_{1-1}&=&w_1f(\Omega_1)+Y_{1-1}(\Omega_1)+w_2f(\Omega_2)+Y_{1-1}(\Omega_2)+w_3f(\Omega_3)+Y_{1-1}(\Omega_3)
+   * \\
+   * &f_{10}&=&w_1f(\Omega_1)+Y_{10}(\Omega_1)+w_2f(\Omega_2)+Y_{10}(\Omega_2)+w_3f(\Omega_3)+Y_{10}(\Omega_3)
+   * \\
+   * &f_{11}&=&w_1f(\Omega_1)+Y_{11}(\Omega_1)+w_2f(\Omega_2)+Y_{11}(\Omega_2)+w_3f(\Omega_3)+Y_{11}(\Omega_3)
+   * \end{aligned}
+   * \f]
+   *
+   * This function adds the \f$w_i f(\Omega_i)\f$ contribution.
+   *
+   * @param value Function value to add
+   * @param quadrature_weight Quadrature weight
+   * @param azimuth Azimuthal angle
+   * @param cos_polar Polar cosine
+   */
+  void AddValueToMoments(const double value, const double quadrature_weight,
+                         const double azimuth, const double cos_polar);
+
  private:
   /// @brief Maximum spherical harmonic degree
   const int L_max_;

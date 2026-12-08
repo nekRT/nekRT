@@ -91,4 +91,12 @@ void SphericalHarmonics::AddToMoment(const int l, const int m,
   harmonics_[FlatIndex(l, m)] += value;
 }
 
+void SphericalHarmonics::AddValueToMoments(const double value,
+                                           const double quadrature_weight,
+                                           const double azimuth,
+                                           const double cos_polar) {
+  ComputeHarmonics(azimuth, cos_polar);
+  moments_.Add(quadrature_weight * value, harmonics_);
+}
+
 }  // namespace nekrt
