@@ -68,13 +68,53 @@ TEST_P(SphericalHarmonicsTest, HasOneEntryPerDegreeAndOrder) {
   EXPECT_EQ(sh.moments().Size(), NumHarmonics(L_max));
 }
 
-// There is no way to set the moments yet, so this cannot show that
-// ResetMoments() clears nonzero values.
 TEST_P(SphericalHarmonicsTest, MomentsAreZeroAfterConstructionAndReset) {
-  SphericalHarmonics sh(GetParam());
+  const int L_max = GetParam();
+  SphericalHarmonics sh(L_max);
   EXPECT_EQ(sh.moments().Normlinf(), 0.0);
+  sh.AddToMoment(L_max, -L_max, 2.5);
+  ASSERT_NE(sh.moments().Normlinf(), 0.0);
   sh.ResetMoments();
   EXPECT_EQ(sh.moments().Normlinf(), 0.0);
+}
+
+// Each call adds to exactly one moment and leaves the harmonics alone.
+TEST_P(SphericalHarmonicsTest, AddToMomentAddsToOneMomentOnly) {
+  const int L_max = GetParam();
+  SphericalHarmonics sh(L_max);
+  ASSERT_NO_FATAL_FAILURE(Compute(sh, L_max, kDirections[3]));
+  const mfem::Vector harmonics_before = sh.harmonics();
+
+  for (int l = 0; l <= L_max; l++) {
+    for (int m = -l; m <= l; m++) {
+      sh.AddToMoment(l, m, 1.0 + Index(l, m));
+      sh.AddToMoment(l, m, 0.5);
+    }
+  }
+
+  for (int k = 0; k < NumHarmonics(L_max); k++) {
+    EXPECT_DOUBLE_EQ(sh.moments()[k], 1.5 + k) << "k=" << k;
+    EXPECT_EQ(sh.harmonics()[k], harmonics_before[k]) << "k=" << k;
+  }
+}
+
+// With a single unit moment, the expansion is that harmonic.
+TEST_P(SphericalHarmonicsTest, DirectSHTOfUnitMomentIsThatHarmonic) {
+  const int L_max = GetParam();
+  // One expansion per (l, m), each evaluated at every direction: O(L_max^4).
+  if (L_max > 8) GTEST_SKIP() << "too slow for L_max = " << L_max;
+  for (int l = 0; l <= L_max; l++) {
+    for (int m = -l; m <= l; m++) {
+      SphericalHarmonics sh(L_max);
+      sh.AddToMoment(l, m, 1.0);
+      for (const Direction& direction : kDirections) {
+        EXPECT_NEAR(sh.DirectSHT(direction.azimuth, direction.cos_polar),
+                    ReferenceHarmonic(l, m, direction), kHarmonicTolerance)
+            << "l=" << l << ", m=" << m << ", azimuth=" << direction.azimuth
+            << ", cos_polar=" << direction.cos_polar;
+      }
+    }
+  }
 }
 
 // One object is reused for all directions, so stale state would also show up.

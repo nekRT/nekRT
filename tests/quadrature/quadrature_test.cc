@@ -133,6 +133,45 @@ TEST_F(Create2DQuadSetTest, StoresEachAxisNodes) {
   }
 }
 
+// =======================================================================
+// OrdinateAzimuthIndex / OrdinatePolarIndex
+// =======================================================================
+
+// Walks every flat ordinate index, including n >= first-axis size, which is
+// where indexing first_axis_nodes[n] directly goes out of bounds.
+TEST_F(Create2DQuadSetTest, OrdinateIndicesSplitTheFlatIndex) {
+  const QuadSet2D quad_set = Create2DQuadSet(first_axis_, second_axis_);
+  ASSERT_EQ(quad_set.n_nodes, 15u);
+  for (int n = 0; n < static_cast<int>(quad_set.n_nodes); n++) {
+    const int i = OrdinateAzimuthIndex(quad_set, n);
+    const int j = OrdinatePolarIndex(quad_set, n);
+    EXPECT_EQ(i, n % 3) << "n=" << n;
+    EXPECT_EQ(j, n / 3) << "n=" << n;
+    EXPECT_EQ(j * 3 + i, n);
+    // The split must agree with the weight ordering.
+    EXPECT_DOUBLE_EQ(quad_set.weights[n],
+                     first_axis_.weights[i] * second_axis_.weights[j])
+        << "n=" << n;
+  }
+}
+
+TEST(OrdinateIndices, SphericalSetUsesAzimuthAsTheFastAxis) {
+  AngularParams angular_params;
+  angular_params.polar_quad_set = {QuadSetType::GaussLegendre, 2, -1.0, 1.0};
+  angular_params.azimuthal_quad_set = {QuadSetType::Trapezoid, 4, 0.0,
+                                       2.0 * std::numbers::pi};
+  const QuadSet2D quad_set = SphericalQuadSet(angular_params);
+  ASSERT_EQ(quad_set.n_nodes, 8u);
+  for (int n = 0; n < 8; n++) {
+    EXPECT_EQ(OrdinateAzimuthIndex(quad_set, n), n % 4) << "n=" << n;
+    EXPECT_EQ(OrdinatePolarIndex(quad_set, n), n / 4) << "n=" << n;
+  }
+  // The last ordinate pairs the last azimuth with the last polar cosine.
+  EXPECT_LT(OrdinatePolarIndex(quad_set, 7), quad_set.second_axis_nodes.Size());
+  EXPECT_LT(OrdinateAzimuthIndex(quad_set, 7),
+            quad_set.first_axis_nodes.Size());
+}
+
 TEST(Create2DQuadSet, SinglePointAxisGivesOneWeightPerPointOfOtherAxis) {
   const QuadSet1D line = GaussLegendre(4);
   const QuadSet1D point = GaussLegendre(1);

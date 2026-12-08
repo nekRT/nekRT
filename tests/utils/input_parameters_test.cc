@@ -57,6 +57,7 @@ solver:
   source_iterations:
     tolerance: 1.0e-6
     max_iterations: 50
+    spherical_harmonics_degree: 3
 output:
   format: vtkhdf
   export_values: [scalar_flux, angular_flux]
@@ -143,6 +144,23 @@ TEST(InputParameters, ReadsNumbers) {
             QuadSetType::GaussLobattoLegendre);
   EXPECT_DOUBLE_EQ(input.solver_params.source_iter_params.tolerance, 1.0e-6);
   EXPECT_EQ(input.solver_params.source_iter_params.max_iterations, 50u);
+  EXPECT_EQ(input.solver_params.source_iter_params.spherical_harmonics_degree,
+            3);
+}
+
+TEST(InputParameters, SphericalHarmonicsDegreeIsRequired) {
+  const std::string what =
+      ParseErrorMessage(Modified("    spherical_harmonics_degree: 3\n", ""));
+  EXPECT_NE(what.find("'solver.source_iterations.spherical_harmonics_degree'"),
+            std::string::npos)
+      << what;
+}
+
+TEST(InputParameters, SphericalHarmonicsDegreeZeroIsValid) {
+  const InputParameters input = ParseInputString(Modified(
+      "spherical_harmonics_degree: 3", "spherical_harmonics_degree: 0"));
+  EXPECT_EQ(input.solver_params.source_iter_params.spherical_harmonics_degree,
+            0);
 }
 
 TEST(InputParameters, ReadsExportValuesInOrder) {
@@ -496,6 +514,10 @@ TEST(InputChecks, InvalidSolverSettingsThrow) {
                            {"tolerance", "greater than 0"});
   ExpectParseErrorContains(Modified("max_iterations: 50", "max_iterations: 0"),
                            {"max_iterations", "at least 1"});
+  ExpectParseErrorContains(
+      Modified("spherical_harmonics_degree: 3",
+               "spherical_harmonics_degree: -1"),
+      {"solver.source_iterations.spherical_harmonics_degree"});
 }
 
 TEST(InputChecks, ValidInputPassesEveryCheck) {
