@@ -78,17 +78,26 @@ int main(int argc, char** argv) {
     std::vector<nekrt::SpectralElementSpace> se_spaces;
     se_spaces.reserve(material_bank.n_groups());
 
-    std::vector<GridFunction> sources;
-    sources.reserve(material_bank.n_groups());
-
-    for (auto g = 0; g < material_bank.n_groups(); g++) {
-      se_spaces.push_back(
-          nekrt::SpectralElementSpace(mesh, input_params.spatial_params));
-      GridFunction new_source(&se_spaces.back().fe_space());
-      new_source = 0.0;
-      sources.push_back(std::move(new_source));
+    // Create source moments
+    Array<int> source_offsets(material_bank.n_groups() *
+                                  input_params.solver_params.source_iter_params
+                                      .spherical_harmonics_degree +
+                              1);
+    for (auto i = 0; i < source_offsets.Size(); i++) {
+      source_offsets[i] = i * se_spaces.back().fe_space().GetVSize();
     }
+    BlockVector source_moments(source_offsets);
 
+    // Create angular flux moments
+    Array<int> angular_flux_offsets(
+        material_bank.n_groups() *
+            input_params.solver_params.gmres_angular_flux_moments +
+        1);
+    for (auto i = 0; i < angular_flux_offsets.Size(); i++)
+      angular_flux_offsets[i] = i * se_spaces.back().fe_space().GetVSize();
+    BlockVector angular_flux_moments(angular_flux_offsets);
+
+    // Begin source iterations
     for (auto g_prime = 0; g_prime < material_bank.n_groups(); g_prime++) {
       for (auto n_prime = 0; n_prime < angular_quad_set.n_nodes; n_prime++) {
         fmt::print("n = {}\n", n_prime);
@@ -119,6 +128,8 @@ int main(int argc, char** argv) {
             source_grid_function, &se_space.volume_rule()));
         rhs.Assemble();
 
+        // TO-DO: psi should be initialized using the angular flux spherical
+        // harmonic expansion
         GridFunction psi(&se_space.fe_space());
         psi = 0.0;
 
