@@ -30,6 +30,20 @@ class RealSphericalHarmonics {
    */
   void UpdateHarmonics();
 
+  /**
+   * @brief Evaluate the spherical harmonic transform by summing over the given
+   * moments and stored harmonics. The harmonics are taken from the column
+   * vector containing those evaluated at ordinates corresponding to index n. As
+   * indicated, this is a *direct* summation, so the order is
+   * \f$\mathcal{O}(n^2)\f$
+   *
+   * @param moments Spherical harmonics moments
+   * @param n Ordinate index
+   * @return double
+   */
+  double DirectSphericalHarmonicTransform(const mfem::Vector& moments,
+                                          const size_t n);
+
  private:
   /// @brief Spherical quadrature set. Held as a reference in case the
   /// quadrature set changes mid-simulation.

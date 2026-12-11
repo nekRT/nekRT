@@ -94,4 +94,11 @@ mfem::Vector RealSphericalHarmonics::ComputeALPs(const size_t n) {
   return associated_legendre_polys;
 }
 
+double RealSphericalHarmonics::DirectSphericalHarmonicTransform(
+    const mfem::Vector& moments, const size_t n) {
+  double sum = 0.0;
+  for (auto i = 0; i < n_harmonics_; i++) sum += moments[i] * harmonics_(i, n);
+  return sum;
+}
+
 }  // namespace nekrt
