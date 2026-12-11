@@ -44,6 +44,28 @@ class RealSphericalHarmonics {
   double DirectSphericalHarmonicTransform(const mfem::Vector& moments,
                                           const size_t n);
 
+  /**
+   * @brief Compute and return the contribution of the values to the spherical
+   * harmonics moments. For example, the spherical harmonics moments of the
+   * angular flux in group g is:
+   *
+   * \f[
+   * \psi_{g,lm}\approx \sum_{n=1}^{N} w_n \psi_{g,n}(\vec{r})Y_{lm}
+   * \f]
+   *
+   * This method thus returns the vector of values
+   *
+   * \f[
+   * \{w_n \psi_{g,n} Y_{00},w_n \psi_{g,n} Y_{1-1},w_n \psi_{g,n} Y_{10}, w_n
+   * \psi_{g,n} Y_{11},\ldots \}
+   * \f]
+   *
+   * @param vals
+   * @param n
+   * @return mfem::Vector
+   */
+  mfem::Vector GetMomentContribution(const mfem::Vector& vals, const size_t n);
+
  private:
   /// @brief Spherical quadrature set. Held as a reference in case the
   /// quadrature set changes mid-simulation.

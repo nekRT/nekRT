@@ -106,4 +106,15 @@ double RealSphericalHarmonics::DirectSphericalHarmonicTransform(
   return sum;
 }
 
+mfem::Vector RealSphericalHarmonics::GetMomentContribution(
+    const mfem::Vector& vals, const size_t n) {
+  NEKRT_ASSERT(vals.Size() == harmonics_.NumRows(),
+               "Number of values passed to GetMomentContribution does not "
+               "match the number of harmonics available.");
+  mfem::Vector contribs(harmonics_.NumRows());
+  for (auto i = 0; i < harmonics_.NumRows(); i++)
+    contribs[i] = vals[i] * harmonics_(i, n);
+  return contribs;
+}
+
 }  // namespace nekrt

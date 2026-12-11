@@ -104,21 +104,21 @@ int main(int argc, char** argv) {
     BlockVector angular_flux_moments(angular_flux_offsets);
 
     // Begin source iterations
-    for (auto g_prime = 0; g_prime < material_bank.n_groups(); g_prime++) {
-      for (auto n_prime = 0; n_prime < angular_quad_set.n_nodes; n_prime++) {
-        fmt::print("n = {}\n", n_prime);
+    for (auto g = 0; g < material_bank.n_groups(); g++) {
+      for (auto n = 0; n < angular_quad_set.n_nodes; n++) {
+        fmt::print("n = {}\n", n);
 
-        auto& se_space = se_spaces[g_prime];
+        auto& se_space = se_spaces[g];
         // auto& source = sources[g_prime];
 
-        double quadrature_weight = angular_quad_set.weights[n_prime];
+        double quadrature_weight = angular_quad_set.weights[n];
         mfem::Vector ordinate_cartesian = nekrt::PolarToRectangular(
-            angular_quad_set.first_axis_nodes[n_prime],
-            angular_quad_set.second_axis_nodes[n_prime]);
+            angular_quad_set.first_axis_nodes[n],
+            std::acos(angular_quad_set.second_axis_nodes[n]));
         VectorConstantCoefficient ordinate(ordinate_cartesian);
 
         PWConstCoefficient Sigma_t(nekrt::GetTotalXSFromRegions(
-            element_regions, regions, material_bank.materials(), g_prime));
+            element_regions, regions, material_bank.materials(), g));
 
         BilinearForm A(&se_space.fe_space());
         A.AddDomainIntegrator(
@@ -146,34 +146,14 @@ int main(int argc, char** argv) {
         gmres.SetOperator(A);
         gmres.Mult(rhs, psi);
 
+        // update angular flux moments
+        angular_flux_moments.GetBlock(g).Add(
+            1, spherical_harmonics.GetMomentContribution(psi, n));
+
         // update source -- this is a running sum through the iterations
         // we never store the angular flux unless it is specifically desired for
         // the output
         for (auto g = 0; g < material_bank.n_groups(); g++) {
-          for (auto n = 0; n < angular_quad_set.n_nodes; n++) {
-            auto scatter_direction = nekrt::PolarToRectangular(
-                angular_quad_set.first_axis_nodes[n],
-                angular_quad_set.second_axis_nodes[n]);
-            double scattering_cosine = ordinate_cartesian * scatter_direction;
-            for (auto i = 0; i < material_bank.n_materials(); i++) {
-              auto element_material = material_bank.GetByID(i);
-              for (auto j = 0; j < element_materials.Size(); j++) {
-                if (element_materials[j] == i) {
-                  for (auto m = 0; m < element_material.n_legendre_moments;
-                       m++) {
-                    // sources[g * angular_quad_set.n_nodes + n] +=
-                    //     nekrt::LegendreExpansionCoefficient(m,
-                    //                                         scattering_cosine)
-                    //                                         *
-                    //     nekrt::GetScatterMoment(m, g_prime, g,
-                    //     element_material,
-                    //                             material_bank.n_groups()) *
-                    //     quadrature_weight * psi;
-                  }
-                }
-              }
-            }
-          }
         }
       }
     }
