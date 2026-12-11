@@ -54,32 +54,15 @@ TEST_P(SpectralElementSpaceTest, StoresOrder) {
   EXPECT_EQ(space.order(), order_);
 }
 
-// A discontinuous space has (p+1)^dim dofs per element and none shared. A
-// continuous (H1) space would have fewer.
-TEST_P(SpectralElementSpaceTest, HasDiscontinuousDofCount) {
+// A continuous (H1) space shares the dofs on element interfaces, so a Cartesian
+// mesh has n * p + 1 dofs along an axis with n elements.
+TEST_P(SpectralElementSpaceTest, HasContinuousDofCount) {
   SpectralElementSpace space(mesh_, MakeSpatialParams(order_));
-  EXPECT_EQ(space.fe_space().GetVSize(),
-            mesh_.GetNE() * IntPow(order_ + 1, dim_));
-}
-
-// Every dof belongs to exactly one element, so the material of a dof is the
-// material of its element.
-TEST_P(SpectralElementSpaceTest, EveryDofBelongsToExactlyOneElement) {
-  SpectralElementSpace space(mesh_, MakeSpatialParams(order_));
-  mfem::FiniteElementSpace& fes = space.fe_space();
-  mfem::Array<int> owner_count(fes.GetVSize());
-  owner_count = 0;
-  mfem::Array<int> dofs;
-  for (int e = 0; e < mesh_.GetNE(); e++) {
-    fes.GetElementDofs(e, dofs);
-    for (const int dof : dofs) {
-      ASSERT_GE(dof, 0) << "element " << e;
-      owner_count[dof]++;
-    }
-  }
-  for (int i = 0; i < owner_count.Size(); i++) {
-    EXPECT_EQ(owner_count[i], 1) << "dof " << i;
-  }
+  const int p = order_;
+  // 3 x 2 elements in 2D, 2 x 2 x 1 in 3D.
+  const int expected = dim_ == 2 ? (3 * p + 1) * (2 * p + 1)
+                                 : (2 * p + 1) * (2 * p + 1) * (p + 1);
+  EXPECT_EQ(space.fe_space().GetVSize(), expected);
 }
 
 // Collocation: the GLL volume rule has one point per element node, and the
