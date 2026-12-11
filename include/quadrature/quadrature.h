@@ -128,6 +128,30 @@ double Integrate(const mfem::Vector& grid_function,
  * @return mfem::Vector
  */
 mfem::Vector PolarToRectangular(const double azimuth, const double polar);
+
+/**
+ * @brief Get the first_axis value corresponding to the n-th term in the
+ * quadrature set.
+ *
+ * @param n n-th term in quadrature set (zero-indexed)
+ * @param quad_set Quadrature set
+ * @return double
+ */
+inline double GetNFirstIndexValue(const size_t n, const QuadSet2D& quad_set) {
+  return quad_set.first_axis_nodes[n % quad_set.first_axis_nodes.Size()];
+}
+
+/**
+ * @brief Get the second_axis value corresponding to the n-th term in the
+ * quadrature set.
+ *
+ * @param n n-th term in quadrature set (zero-indexed)
+ * @param quad_set Quadrature set
+ * @return double
+ */
+inline double GetNSecondIndexValue(const size_t n, const QuadSet2D& quad_set) {
+  return quad_set.second_axis_nodes[n / quad_set.first_axis_nodes.Size()];
+}
 }  // namespace nekrt
 
 #endif  // NEKRT_QUADRATURE_QUADRATURE_H_
