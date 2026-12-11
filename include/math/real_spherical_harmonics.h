@@ -1,11 +1,95 @@
 // SPDX-License-Identifier: BSD-3-Clause
 // Copyright (c) 2026, nekRT
+//
+// This class is based on the algorithms and formulae presented
+// in 10.48550/arXiv.1410.1748.
 
 #ifndef NEKRT_MATH_REAL_SPHERICAL_HARMONICS_H_
 #define NEKRT_MATH_REAL_SPHERICAL_HARMONICS_H_
 
+#include <mfem.hpp>
+
+#include "quadrature/quadrature.h"
+
 namespace nekrt {
+class RealSphericalHarmonics {
+ public:
+  /**
+   * @brief Construct a new Real Spherical Harmonics object
+   *
+   * @param spherical_quad_set Spherical quadrature set
+   * @param degree Maximum spherical harmonics degree
+   */
+  RealSphericalHarmonics(QuadSet2D& spherical_quad_set, const int degree);
 
-}
+  /**
+   * @brief Update spherical harmonics by re-evaluating using the quadrature.
+   * This method is intended to be called when the quadrature set has changed
+   * during a simulation.
+   *
+   */
+  void UpdateHarmonics();
 
-#endif // NEKRT_MATH_REAL_SPHERICAL_HARMONICS_H_
+ private:
+  /// @brief Spherical quadrature set. Held as a reference in case the
+  /// quadrature set changes mid-simulation.
+  QuadSet2D& spherical_quad_set_;
+
+  /// @brief Maximum spherical harmonic degree.
+  const int degree_;
+
+  /// @brief Number of spherical harmonic moments in set
+  const size_t n_harmonics_;
+
+  /// @brief Spherical harmonics evaluated on the quadrature set.
+  mfem::DenseMatrix harmonics_;
+
+  /// @brief \f$a_l^m\f$ coefficients
+  mfem::Vector a_coeffs_;
+
+  /// @brief \f$b_l^m\f$ coefficients
+  mfem::Vector b_coeffs_;
+
+  /**
+   * @brief Set the \f$a_l^m\f$ and \f$b_l^m\f$ coefficients
+   *
+   */
+  void SetABCoeffs();
+
+  /**
+   * @brief Index into the associated Legendre polynomials.
+   *
+   * @param degree Degree
+   * @param order Order
+   * @return size_t
+   */
+  inline size_t ALPFlatIndex(const int degree, const int order) {
+    return order + (degree * (degree + 1)) / 2;
+  }
+
+  /**
+   * @brief Index into the real spherical harmonics.
+   *
+   * @param degree Degree
+   * @param order Order
+   * @return size_t
+   */
+  inline size_t RSHFlatIndex(const int degree, const int order) {
+    return order + degree + degree * degree;
+  }
+
+  /**
+   * @brief Compute the associated Legendre polynomials for a given ordinate
+   * index "n" from the stored spherical quadrature set. Only values for order
+   * >= 0 are computed because the spherical harmonic moments for m < 0 are
+   * related to the positive-order polynomials.
+   *
+   * @param n Index for the spherical quadrature set
+   * @return Vector of associated Legendre polynomials evaluated at the ordinate
+   * pair.
+   */
+  mfem::Vector ComputeALPs(const size_t n);
+};
+}  // namespace nekrt
+
+#endif  // NEKRT_MATH_REAL_SPHERICAL_HARMONICS_H_
