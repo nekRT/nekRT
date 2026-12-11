@@ -15,6 +15,7 @@
 #include "materials/material.h"
 #include "materials/material_bank.h"
 #include "math/legendre_polynomials.h"
+#include "math/real_spherical_harmonics.h"
 #include "quadrature/quadrature.h"
 #include "regions/region.h"
 #include "sources/source.h"
@@ -77,6 +78,11 @@ int main(int argc, char** argv) {
     nekrt::SpectralElementSpace se_space(mesh, input_params.spatial_params);
     std::vector<nekrt::SpectralElementSpace> se_spaces;
     se_spaces.reserve(material_bank.n_groups());
+
+    // Create spherical harmonics
+    nekrt::RealSphericalHarmonics spherical_harmonics(
+        angular_quad_set, input_params.solver_params.source_iter_params
+                              .spherical_harmonics_degree);
 
     // Create source moments
     Array<int> source_offsets(material_bank.n_groups() *
