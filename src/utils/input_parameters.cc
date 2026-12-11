@@ -238,6 +238,8 @@ void ReadSourceIter(const ryml::ConstNodeRef& root,
       .load(&si_params.tolerance);
   Require(root, {"solver", "source_iterations", "max_iterations"})
       .load(&si_params.max_iterations);
+  Require(root, {"solver", "source_iterations", "spherical_harmonics_degree"})
+      .load(&si_params.spherical_harmonics_degree);
 }
 
 void ReadSolver(const ryml::ConstNodeRef& root, SolverParams& solver) {
@@ -535,10 +537,9 @@ void CheckRegionParams(const std::vector<RegionParams>& region_params) {
 }
 
 void CheckSpatialParams(const SpatialParams& spatial_params) {
-  NekRTError(
-      spatial_params.order < 1,
-      "`spatial.order` is " + std::to_string(spatial_params.order) +
-          ", but the polynomial order must be at least 1.");
+  NekRTError(spatial_params.order < 1,
+             "`spatial.order` is " + std::to_string(spatial_params.order) +
+                 ", but the polynomial order must be at least 1.");
 }
 
 void CheckSolverParams(const SolverParams& solver_params) {
@@ -551,6 +552,9 @@ void CheckSolverParams(const SolverParams& solver_params) {
   NekRTError(source_iter.max_iterations < 1,
              "`solver.source_iterations.max_iterations` must be at "
              "least 1.");
+  NekRTError(source_iter.spherical_harmonics_degree < 0,
+             "solver.source_iterations.spherical_harmonics_degree must be at "
+             "least 0.");
 }
 
 }  // namespace nekrt

@@ -48,6 +48,7 @@ solver:
   source_iterations:
     tolerance: 1.0e-8
     max_iterations: 50
+    spherical_harmonics_degree: 1
 
 output:
   format: vtkhdf
