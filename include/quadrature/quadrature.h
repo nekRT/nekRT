@@ -130,28 +130,57 @@ double Integrate(const mfem::Vector& grid_function,
 mfem::Vector PolarToRectangular(const double azimuth, const double polar);
 
 /**
- * @brief Get the first_axis value corresponding to the n-th term in the
- * quadrature set.
+ * @brief Get the index in the vector of azimuthal values corresponding to
+ * ordinate n.
  *
- * @param n n-th term in quadrature set (zero-indexed)
  * @param quad_set Quadrature set
- * @return double
+ * @param n n
+ * @return int
  */
-inline double GetNFirstIndexValue(const size_t n, const QuadSet2D& quad_set) {
-  return quad_set.first_axis_nodes[n % quad_set.first_axis_nodes.Size()];
+static inline int OrdinateAzimuthIndex(const QuadSet2D& quad_set,
+                                       const size_t n) {
+  return n % quad_set.first_axis_nodes.Size();
 }
 
 /**
- * @brief Get the second_axis value corresponding to the n-th term in the
+ * @brief Get the index in the vector of polar cosine values corresponding to
+ * ordinate n.
+ *
+ * @param quad_set Quadrature set
+ * @param n n
+ * @return int
+ */
+static inline int OrdinatePolarIndex(const QuadSet2D& quad_set,
+                                     const size_t n) {
+  return n / quad_set.first_axis_nodes.Size();
+}
+
+/**
+ * @brief Get the azimuthal angle corresponding to the n-th term in the
  * quadrature set.
  *
  * @param n n-th term in quadrature set (zero-indexed)
  * @param quad_set Quadrature set
  * @return double
  */
-inline double GetNSecondIndexValue(const size_t n, const QuadSet2D& quad_set) {
-  return quad_set.second_axis_nodes[n / quad_set.first_axis_nodes.Size()];
+static inline double GetAzimuthValue(const size_t n,
+                                     const QuadSet2D& quad_set) {
+  return quad_set.first_axis_nodes[OrdinateAzimuthIndex(quad_set, n)];
 }
+
+/**
+ * @brief Get the polar angle cosine value corresponding to the n-th term in the
+ * quadrature set.
+ *
+ * @param n n-th term in quadrature set (zero-indexed)
+ * @param quad_set Quadrature set
+ * @return double
+ */
+static inline double GetPolarCosineValue(const size_t n,
+                                         const QuadSet2D& quad_set) {
+  return quad_set.second_axis_nodes[OrdinatePolarIndex(quad_set, n)];
+}
+
 }  // namespace nekrt
 
 #endif  // NEKRT_QUADRATURE_QUADRATURE_H_
