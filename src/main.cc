@@ -103,7 +103,7 @@ int main(int argc, char** argv) {
         fmt::print("n = {}\n", n_prime);
 
         auto& se_space = se_spaces[g_prime];
-        auto& source = sources[g_prime];
+        // auto& source = sources[g_prime];
 
         double quadrature_weight = angular_quad_set.weights[n_prime];
         mfem::Vector ordinate_cartesian = nekrt::PolarToRectangular(
@@ -122,10 +122,10 @@ int main(int argc, char** argv) {
         A.Assemble(0);
         A.Finalize(0);
 
-        GridFunctionCoefficient source_grid_function(&source);
+        // GridFunctionCoefficient source_grid_function(&source);
         LinearForm rhs(&se_space.fe_space());
-        rhs.AddDomainIntegrator(new DomainLFIntegrator(
-            source_grid_function, &se_space.volume_rule()));
+        // rhs.AddDomainIntegrator(new DomainLFIntegrator(
+        //     source_grid_function, &se_space.volume_rule()));
         rhs.Assemble();
 
         // TO-DO: psi should be initialized using the angular flux spherical
