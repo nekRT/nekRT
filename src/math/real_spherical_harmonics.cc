@@ -13,7 +13,7 @@ RealSphericalHarmonics::RealSphericalHarmonics(QuadSet2D& spherical_quad_set,
     : spherical_quad_set_(spherical_quad_set),
       degree_(degree),
       n_harmonics_((degree + 1) * (degree + 1)),
-      harmonics_(mfem::DenseMatrix(spherical_quad_set.n_nodes)) {
+      harmonics_(mfem::DenseMatrix(n_harmonics_, spherical_quad_set.n_nodes)) {
   SetABCoeffs();
   UpdateHarmonics();  // immediately set harmonics on construction
 }
@@ -36,22 +36,25 @@ void RealSphericalHarmonics::SetABCoeffs() {
 }
 
 void RealSphericalHarmonics::UpdateHarmonics() {
+  // degree of harmonics is never changed, so we only check the number of
+  // ordinates and adjust if needed
   if (harmonics_.NumCols() != spherical_quad_set_.n_nodes) {
     harmonics_ = 0.0;
     harmonics_.SetSize(n_harmonics_, spherical_quad_set_.n_nodes);
   }
+
   for (auto n = 0; n < spherical_quad_set_.n_nodes; n++) {
     auto associated_legendre_polys = ComputeALPs(n);
     for (auto l = 0; l <= degree_; l++) {
       for (auto m = -l; m <= l; m++) {
         auto current_index = RSHFlatIndex(l, m);
-        auto azimuth = spherical_quad_set_.first_axis_nodes[n];
+        auto azimuth = GetAzimuthValue(n, spherical_quad_set_);
         if (m > 0) {
           harmonics_(current_index, n) =
               associated_legendre_polys[ALPFlatIndex(l, m)] *
               std::cos((double)m * azimuth);
         } else if (m < 0) {
-          harmonics_(n, current_index) =
+          harmonics_(current_index, n) =
               associated_legendre_polys[ALPFlatIndex(l, -m)] *
               std::sin((double)(-m) * azimuth);
         } else {
@@ -68,27 +71,29 @@ mfem::Vector RealSphericalHarmonics::ComputeALPs(const size_t n) {
   const auto n_polys = (degree_ + 1) * (degree_ + 2) / 2;
   mfem::Vector associated_legendre_polys(n_polys);
 
-  const double x = spherical_quad_set_.second_axis_nodes[n];
+  const double x = GetPolarCosineValue(n, spherical_quad_set_);
   const double y = std::sqrt(1 - x * x);
 
   double diag = std::sqrt(0.5 * M_1_PI);
   associated_legendre_polys[0] = diag;
   if (degree_ > 0) {
     associated_legendre_polys[ALPFlatIndex(1, 0)] = diag * std::sqrt(3.0) * x;
-  }
-  diag *= -std::sqrt(1.5) * y;
-  for (auto l = 2; l <= degree_; l++) {
-    associated_legendre_polys[ALPFlatIndex(l, l - 1)] =
-        std::sqrt(2.0 * (double)(l - 1) + 3.0) * x * diag;
-    diag *= -std::sqrt(1.0 + 0.5 / ((double)l)) * y;
-    associated_legendre_polys[ALPFlatIndex(l, l)] = diag;
-    for (auto m = l - 2; m >= 0; m--) {
-      auto current_index = ALPFlatIndex(m, l);
-      associated_legendre_polys[current_index] =
-          a_coeffs_[current_index] *
-          (x * associated_legendre_polys[ALPFlatIndex(m, l - 1)] +
-           b_coeffs_[current_index] *
-               associated_legendre_polys[ALPFlatIndex(m, l - 2)]);
+    diag *= -std::sqrt(1.5) * y;
+    associated_legendre_polys[ALPFlatIndex(1, 1)] = diag;
+
+    for (auto l = 2; l <= degree_; l++) {
+      associated_legendre_polys[ALPFlatIndex(l, l - 1)] =
+          std::sqrt(2.0 * (double)(l - 1) + 3.0) * x * diag;
+      diag *= -std::sqrt(1.0 + 0.5 / ((double)l)) * y;
+      associated_legendre_polys[ALPFlatIndex(l, l)] = diag;
+      for (auto m = l - 2; m >= 0; m--) {
+        auto current_index = ALPFlatIndex(l, m);
+        associated_legendre_polys[current_index] =
+            a_coeffs_[current_index] *
+            (x * associated_legendre_polys[ALPFlatIndex(l - 1, m)] +
+             b_coeffs_[current_index] *
+                 associated_legendre_polys[ALPFlatIndex(l - 2, m)]);
+      }
     }
   }
   return associated_legendre_polys;
