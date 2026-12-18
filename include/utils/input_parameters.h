@@ -65,6 +65,13 @@ struct MaterialParams {
   /// the entry is `scatter_moments[(moment * G + from) * G + to]` with `G` =
   /// `total_xs.size()`. Holds `G * G` entries per listed moment.
   std::vector<double> scatter_moments;
+
+  /// \f$\nu\Sigma_f\f$ values stored as a vector in *increasing* energy group.
+  std::vector<double> nu_sigma_fs;
+
+  /// \f$\xi\f$ fraction of the number of neutrons born into an energy group.
+  /// Values are stored as a vector in *increasing* energy group.
+  std::vector<double> chis;
 };
 
 /**

@@ -28,6 +28,13 @@ struct Material {
   /// Legendre moments are in 1/cm.
   std::vector<double> scatter_moments;
 
+  /// \f$\nu\Sigma_f\f$ values stored as a vector in *increasing* energy group.
+  std::vector<double> nu_sigma_fs;
+
+  /// \f$\xi\f$ fraction of the number of neutrons born into an energy group.
+  /// Values are stored as a vector in *increasing* energy group.
+  std::vector<double> chis;
+
   /// @brief Number of Legendre moments in scattering matrix.
   int n_legendre_moments = 0;
 };
@@ -55,7 +62,32 @@ inline double GetScatterMoment(const int moment_number,
 }
 
 /**
- * @brief Create an array of indices where for the material ID within an element
+ * @brief Get the value of \f$\nu\Sigma_f\f$ for group g. Note that the groups
+ * use zero-based indexing!!!
+ *
+ * @param group
+ * @param material
+ * @return double
+ */
+inline double GetNuSigmaF(const int group, const Material& material) {
+  return material.nu_sigma_fs.at(group);
+}
+
+/**
+ * @brief Get the value of \f$\chi\f$ for group g. Note that the groups
+ * use zero-based indexing!!!
+ *
+ * @param group
+ * @param material
+ * @return double
+ */
+inline double GetChi(const int group, const Material& material) {
+  return material.chis.at(group);
+}
+
+/**
+ * @brief Create an array of indices where for the material ID within an
+ * element
  *
  * @param element_regions Array of regions for each element
  * @param regions Regions in simulation
