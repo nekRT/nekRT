@@ -136,9 +136,14 @@ int main(int argc, char** argv) {
         old_source_moments.Swap(new_source_moments);
         old_angular_flux_moments.Swap(new_angular_flux_moments);
 
+        new_source_moments = 0.0;
+        new_angular_flux_moments = 0.0;
+
         for (auto g = 0; g < n_groups; g++) {
           for (auto n = 0; n < angular_quad_set.n_nodes; n++) {
             fmt::print("n = {}\n", n);
+
+            // construct scattering, fission, and external source vectors
 
             auto& se_space = se_spaces[g];
             // auto& source = sources[g_prime];
@@ -179,8 +184,6 @@ int main(int argc, char** argv) {
             gmres.Mult(rhs, psi);
 
             // update angular flux moments
-            angular_flux_moments.GetBlock(g).Add(
-                1, spherical_harmonics.GetMomentContribution(psi, n));
 
             // update source -- this is a running sum through the iterations
             // we never store the angular flux unless it is specifically desired
