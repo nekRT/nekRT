@@ -210,5 +210,38 @@ TEST(RealSphericalHarmonics, UpdateFollowsAChangedNodeCount) {
   ExpectClosedForms(harmonics, 3, quad_set);
 }
 
+TEST(RealSphericalHarmonics, AccessorMatchesClosedForms) {
+  QuadSet2D quad_set = MakeQuadSet(7, 4);
+  RealSphericalHarmonics harmonics(quad_set, 3);
+  for (int n = 0; n < static_cast<int>(quad_set.n_nodes); n++) {
+    const mfem::Vector expected =
+        ClosedForms(Azimuth(quad_set, n), PolarCosine(quad_set, n));
+    for (int i = 0; i < NumHarmonics(3); i++) {
+      EXPECT_NEAR(harmonics.Harmonic(i, n), expected[i], kExpNearTolerance)
+          << "harmonic=" << i << " ordinate=" << n;
+    }
+  }
+}
+
+// Moments of a lower degree than the harmonics were built with (for example
+// scattering source moments when the flux uses a higher degree) are summed
+// only over the moments given.
+TEST(RealSphericalHarmonics, TransformOfFewerMomentsTruncatesTheSum) {
+  QuadSet2D quad_set = MakeQuadSet(7, 4);
+  RealSphericalHarmonics harmonics(quad_set, 3);
+  const mfem::Vector moments{0.3, -1.2, 0.7, 2.1};  // degree 1
+  for (int n = 0; n < static_cast<int>(quad_set.n_nodes); n++) {
+    const mfem::Vector expected =
+        ClosedForms(Azimuth(quad_set, n), PolarCosine(quad_set, n));
+    double expected_sum = 0.0;
+    for (int i = 0; i < moments.Size(); i++) {
+      expected_sum += moments[i] * expected[i];
+    }
+    EXPECT_NEAR(harmonics.DirectSphericalHarmonicTransform(moments, n),
+                expected_sum, kExpNearTolerance)
+        << "ordinate=" << n;
+  }
+}
+
 }  // namespace
 }  // namespace nekrt
