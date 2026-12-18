@@ -20,6 +20,7 @@
 #include "regions/region.h"
 #include "sources/source.h"
 #include "spatial/spectral_element_space.h"
+#include "utils/enums.h"
 #include "utils/errors.h"
 #include "utils/input_parameters.h"
 #include "utils/output.h"
@@ -52,6 +53,8 @@ int main(int argc, char** argv) {
         input_params.regions, nekrt::CreateNameIndexMap(input_params.materials),
         nekrt::CreateNameIndexMap(input_params.sources));
 
+    const int n_groups = material_bank.n_groups();
+
     // MFEM aborts instead of throwing when the mesh file is missing.
     const std::string& mesh_filename = input_params.mesh_params.filename;
     nekrt::NekRTError(!std::filesystem::exists(mesh_filename),
@@ -77,7 +80,7 @@ int main(int argc, char** argv) {
 
     nekrt::SpectralElementSpace se_space(mesh, input_params.spatial_params);
     std::vector<nekrt::SpectralElementSpace> se_spaces;
-    se_spaces.reserve(material_bank.n_groups());
+    se_spaces.reserve(n_groups);
 
     // Create spherical harmonics
     int highest_degree =
@@ -88,26 +91,39 @@ int main(int argc, char** argv) {
                                                       highest_degree);
 
     // Create source moments
-    Array<int> source_offsets(material_bank.n_groups() *
-                                  input_params.solver_params.source_iter_params
-                                      .spherical_harmonics_degree +
-                              1);
+    int n_source_moments = input_params.solver_params.source_iter_params
+                               .spherical_harmonics_degree +
+                           1;
+    n_source_moments *= n_source_moments;
+    Array<int> source_offsets(n_groups * n_source_moments + 1);
     for (auto i = 0; i < source_offsets.Size(); i++) {
       source_offsets[i] = i * se_spaces.back().fe_space().GetVSize();
     }
-    BlockVector source_moments(source_offsets);
+    BlockVector old_source_moments(source_offsets);
+    BlockVector new_source_moments(source_offsets);
 
     // Create angular flux moments
+    int n_flux_moments =
+        input_params.solver_params.gmres_angular_flux_degree + 1;
+    n_flux_moments *= n_flux_moments;
     Array<int> angular_flux_offsets(
-        material_bank.n_groups() *
-            input_params.solver_params.gmres_angular_flux_degree +
-        1);
+        n_groups * input_params.solver_params.gmres_angular_flux_degree + 1);
     for (auto i = 0; i < angular_flux_offsets.Size(); i++)
       angular_flux_offsets[i] = i * se_spaces.back().fe_space().GetVSize();
-    BlockVector angular_flux_moments(angular_flux_offsets);
+
+    BlockVector old_angular_flux_moments(angular_flux_offsets);
+    BlockVector new_angular_flux_moments(angular_flux_offsets);
+
+    // initialize zeroth flux moments to 1.0 for k-eigenvalue simulations
+    if (input_params.problem_params.run_mode == nekrt::RunMode::KEigenvalue) {
+      for (auto g = 0; g < n_groups; g++)
+        new_angular_flux_moments[g * n_groups] = 1.0;
+    }
+
+    double k_eff = 1.0;
 
     // Begin source iterations
-    for (auto g = 0; g < material_bank.n_groups(); g++) {
+    for (auto g = 0; g < n_groups; g++) {
       for (auto n = 0; n < angular_quad_set.n_nodes; n++) {
         fmt::print("n = {}\n", n);
 
