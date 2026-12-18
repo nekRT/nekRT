@@ -42,7 +42,7 @@ class RealSphericalHarmonics {
    * @return double
    */
   double DirectSphericalHarmonicTransform(const mfem::Vector& moments,
-                                          const size_t n);
+                                          const size_t n) const;
 
   /**
    * @brief Compute and return the contribution of the values to the spherical

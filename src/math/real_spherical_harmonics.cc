@@ -100,7 +100,7 @@ mfem::Vector RealSphericalHarmonics::ComputeALPs(const size_t n) {
 }
 
 double RealSphericalHarmonics::DirectSphericalHarmonicTransform(
-    const mfem::Vector& moments, const size_t n) {
+    const mfem::Vector& moments, const size_t n) const {
   double sum = 0.0;
   for (auto i = 0; i < n_harmonics_; i++) sum += moments[i] * harmonics_(i, n);
   return sum;
