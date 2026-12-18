@@ -80,8 +80,6 @@ int main(int argc, char** argv) {
     nekrt::PrintSourceIterationColumns(/*include_eigenvalue=*/false);
 
     nekrt::SpectralElementSpace se_space(mesh, input_params.spatial_params);
-    std::vector<nekrt::SpectralElementSpace> se_spaces;
-    se_spaces.reserve(n_groups);
 
     // Create spherical harmonics
     int highest_degree =
@@ -98,7 +96,7 @@ int main(int argc, char** argv) {
     n_source_moments *= n_source_moments;
     Array<int> source_offsets(n_groups * n_source_moments + 1);
     for (auto i = 0; i < source_offsets.Size(); i++) {
-      source_offsets[i] = i * se_spaces.back().fe_space().GetVSize();
+      source_offsets[i] = i * se_space.fe_space().GetVSize();
     }
     BlockVector old_source_moments(source_offsets);
     BlockVector new_source_moments(source_offsets);
@@ -110,7 +108,7 @@ int main(int argc, char** argv) {
     Array<int> angular_flux_offsets(
         n_groups * input_params.solver_params.gmres_angular_flux_degree + 1);
     for (auto i = 0; i < angular_flux_offsets.Size(); i++)
-      angular_flux_offsets[i] = i * se_spaces.back().fe_space().GetVSize();
+      angular_flux_offsets[i] = i * se_space.fe_space().GetVSize();
 
     BlockVector old_angular_flux_moments(angular_flux_offsets);
     BlockVector outer_angular_flux_moments(angular_flux_offsets);
@@ -144,9 +142,6 @@ int main(int argc, char** argv) {
             fmt::print("n = {}\n", n);
 
             // construct scattering, fission, and external source vectors
-
-            auto& se_space = se_spaces[g];
-            // auto& source = sources[g_prime];
 
             double quadrature_weight = angular_quad_set.weights[n];
             mfem::Vector ordinate_cartesian = nekrt::PolarToRectangular(
