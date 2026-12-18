@@ -6,6 +6,7 @@
 
 #include <mfem.hpp>
 
+#include "materials/material.h"
 #include "math/real_spherical_harmonics.h"
 
 namespace nekrt {
@@ -26,8 +27,19 @@ mfem::Vector ConstructScatterSource(
     const RealSphericalHarmonics& spherical_harmonics, const int group,
     const size_t n);
 
+/**
+ * @brief Constructs the fission source vector for a particular energy group.
+ *
+ * @param flux_moments Block vector of all spherical harmonic flux moments. Only
+ * the 00 moment will be used.
+ * @param group Group
+ * @param k_eff Current k-effective value in simulation
+ * @param material Material
+ * @return mfem::Vector
+ */
 mfem::Vector ConstructFissionSource(const mfem::BlockVector& flux_moments,
-                                    const int group, const double k_eff);
+                                    const int group, const double k_eff,
+                                    const Material& material);
 }  // namespace nekrt
 
 #endif  // NEKRT_PHYSICS_H_

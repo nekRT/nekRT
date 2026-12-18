@@ -3,6 +3,7 @@
 
 #include "physics.h"
 
+#include <cmath>
 #include <linalg/vector.hpp>
 
 namespace nekrt {
@@ -19,5 +20,20 @@ mfem::Vector ConstructScatterSource(
         group_source_moments, n);
   }
   return scatter_source;
+}
+
+mfem::Vector ConstructFissionSource(const mfem::BlockVector& flux_moments,
+                                    const int group, const double k_eff,
+                                    const Material& material) {
+  const double chi = material.chis[group];
+  const double front_coeff = chi / std::sqrt(4.0 * M_PI) / k_eff;
+
+  const int n_source_vals = flux_moments.GetBlock(0).Size();
+  mfem::Vector fission_source(n_source_vals);
+  fission_source = 0.0;
+
+  mfem::Vector zeroth_flux_moments;
+  for (auto g_prime = 0; g_prime < material.total_xs.size(); g_prime++) {
+  }
 }
 }  // namespace nekrt
