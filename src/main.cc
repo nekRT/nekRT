@@ -18,6 +18,7 @@
 #include "math/real_spherical_harmonics.h"
 #include "quadrature/quadrature.h"
 #include "regions/region.h"
+#include "simulation/simulation_monitor.h"
 #include "sources/source.h"
 #include "spatial/spectral_element_space.h"
 #include "utils/enums.h"
@@ -112,6 +113,7 @@ int main(int argc, char** argv) {
       angular_flux_offsets[i] = i * se_spaces.back().fe_space().GetVSize();
 
     BlockVector old_angular_flux_moments(angular_flux_offsets);
+    BlockVector outer_angular_flux_moments(angular_flux_offsets);
     BlockVector new_angular_flux_moments(angular_flux_offsets);
 
     // initialize zeroth flux moments to 1.0 for k-eigenvalue simulations
@@ -120,58 +122,71 @@ int main(int argc, char** argv) {
         new_angular_flux_moments[g * n_groups] = 1.0;
     }
 
-    double k_eff = 1.0;
+    nekrt::SimulationMonitor simulation_monitor;
 
     // Begin source iterations
-    for (auto g = 0; g < n_groups; g++) {
-      for (auto n = 0; n < angular_quad_set.n_nodes; n++) {
-        fmt::print("n = {}\n", n);
 
-        auto& se_space = se_spaces[g];
-        // auto& source = sources[g_prime];
+    const double source_iter_tol =
+        input_params.solver_params.source_iter_params.tolerance;
 
-        double quadrature_weight = angular_quad_set.weights[n];
-        mfem::Vector ordinate_cartesian = nekrt::PolarToRectangular(
-            angular_quad_set.first_axis_nodes[n],
-            std::acos(angular_quad_set.second_axis_nodes[n]));
-        VectorConstantCoefficient ordinate(ordinate_cartesian);
+    while (simulation_monitor.fission_source_error > source_iter_tol) {
+      outer_angular_flux_moments.Swap(new_angular_flux_moments);
 
-        PWConstCoefficient Sigma_t(nekrt::GetTotalXSFromRegions(
-            element_regions, regions, material_bank.materials(), g));
+      while (simulation_monitor.scatter_source_error > source_iter_tol) {
+        old_source_moments.Swap(new_source_moments);
+        old_angular_flux_moments.Swap(new_angular_flux_moments);
 
-        BilinearForm A(&se_space.fe_space());
-        A.AddDomainIntegrator(
-            new MassIntegrator(Sigma_t, &se_space.volume_rule()));
-        A.AddDomainIntegrator(
-            new ConservativeConvectionIntegrator(ordinate, 1.0));
-        A.Assemble(0);
-        A.Finalize(0);
+        for (auto g = 0; g < n_groups; g++) {
+          for (auto n = 0; n < angular_quad_set.n_nodes; n++) {
+            fmt::print("n = {}\n", n);
 
-        // GridFunctionCoefficient source_grid_function(&source);
-        LinearForm rhs(&se_space.fe_space());
-        // rhs.AddDomainIntegrator(new DomainLFIntegrator(
-        //     source_grid_function, &se_space.volume_rule()));
-        rhs.Assemble();
+            auto& se_space = se_spaces[g];
+            // auto& source = sources[g_prime];
 
-        // TO-DO: psi should be initialized using the angular flux spherical
-        // harmonic expansion
-        GridFunction psi(&se_space.fe_space());
-        psi = 0.0;
+            double quadrature_weight = angular_quad_set.weights[n];
+            mfem::Vector ordinate_cartesian = nekrt::PolarToRectangular(
+                angular_quad_set.first_axis_nodes[n],
+                std::acos(angular_quad_set.second_axis_nodes[n]));
+            VectorConstantCoefficient ordinate(ordinate_cartesian);
 
-        Array<int> boundary_dofs;
-        se_space.fe_space().GetBoundaryTrueDofs(boundary_dofs);
+            PWConstCoefficient Sigma_t(nekrt::GetTotalXSFromRegions(
+                element_regions, regions, material_bank.materials(), g));
 
-        mfem::GMRESSolver gmres;
-        gmres.SetOperator(A);
-        gmres.Mult(rhs, psi);
+            BilinearForm A(&se_space.fe_space());
+            A.AddDomainIntegrator(
+                new MassIntegrator(Sigma_t, &se_space.volume_rule()));
+            A.AddDomainIntegrator(
+                new ConservativeConvectionIntegrator(ordinate, 1.0));
+            A.Assemble(0);
+            A.Finalize(0);
 
-        // update angular flux moments
-        angular_flux_moments.GetBlock(g).Add(
-            1, spherical_harmonics.GetMomentContribution(psi, n));
+            // GridFunctionCoefficient source_grid_function(&source);
+            LinearForm rhs(&se_space.fe_space());
+            // rhs.AddDomainIntegrator(new DomainLFIntegrator(
+            //     source_grid_function, &se_space.volume_rule()));
+            rhs.Assemble();
 
-        // update source -- this is a running sum through the iterations
-        // we never store the angular flux unless it is specifically desired for
-        // the output
+            // TO-DO: psi should be initialized using the angular flux spherical
+            // harmonic expansion
+            GridFunction psi(&se_space.fe_space());
+            psi = 0.0;
+
+            Array<int> boundary_dofs;
+            se_space.fe_space().GetBoundaryTrueDofs(boundary_dofs);
+
+            mfem::GMRESSolver gmres;
+            gmres.SetOperator(A);
+            gmres.Mult(rhs, psi);
+
+            // update angular flux moments
+            angular_flux_moments.GetBlock(g).Add(
+                1, spherical_harmonics.GetMomentContribution(psi, n));
+
+            // update source -- this is a running sum through the iterations
+            // we never store the angular flux unless it is specifically desired
+            // for the output
+          }
+        }
       }
     }
 
