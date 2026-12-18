@@ -20,6 +20,7 @@ add_library(
 	bcs/boundary.cc
 	mesh/attributes.cc
 	spatial/spectral_element_space.cc
+	simulation/simulation_monitor.cc
 )
 
 target_compile_features(nekrt_lib PUBLIC cxx_std_20)
