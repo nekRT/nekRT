@@ -80,9 +80,12 @@ int main(int argc, char** argv) {
     se_spaces.reserve(material_bank.n_groups());
 
     // Create spherical harmonics
-    nekrt::RealSphericalHarmonics spherical_harmonics(
-        angular_quad_set, input_params.solver_params.source_iter_params
-                              .spherical_harmonics_degree);
+    int highest_degree =
+        std::max(input_params.solver_params.source_iter_params
+                     .spherical_harmonics_degree,
+                 input_params.solver_params.gmres_angular_flux_degree);
+    nekrt::RealSphericalHarmonics spherical_harmonics(angular_quad_set,
+                                                      highest_degree);
 
     // Create source moments
     Array<int> source_offsets(material_bank.n_groups() *
@@ -97,7 +100,7 @@ int main(int argc, char** argv) {
     // Create angular flux moments
     Array<int> angular_flux_offsets(
         material_bank.n_groups() *
-            input_params.solver_params.gmres_angular_flux_moments +
+            input_params.solver_params.gmres_angular_flux_degree +
         1);
     for (auto i = 0; i < angular_flux_offsets.Size(); i++)
       angular_flux_offsets[i] = i * se_spaces.back().fe_space().GetVSize();
@@ -153,8 +156,6 @@ int main(int argc, char** argv) {
         // update source -- this is a running sum through the iterations
         // we never store the angular flux unless it is specifically desired for
         // the output
-        for (auto g = 0; g < material_bank.n_groups(); g++) {
-        }
       }
     }
 

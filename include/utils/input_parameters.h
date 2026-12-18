@@ -154,9 +154,9 @@ struct SolverParams {
   /// @brief Source iteration parameters
   SourceIterParams source_iter_params;
 
-  /// @brief Number of angular flux moments to use to make an initial for a
-  /// GMRES solve
-  int gmres_angular_flux_moments;
+  /// @brief Degree of angular flux moments to use to make an initial for a
+  /// GMRES solve.
+  int gmres_angular_flux_degree;
 };
 
 /**

@@ -244,6 +244,8 @@ void ReadSourceIter(const ryml::ConstNodeRef& root,
 
 void ReadSolver(const ryml::ConstNodeRef& root, SolverParams& solver) {
   ReadSourceIter(root, solver.source_iter_params);
+  Require(root, {"solver", "gmres_angular_flux_degree"})
+      .load(&solver.gmres_angular_flux_degree);
 }
 
 void ReadOutput(const ryml::ConstNodeRef& root, OutputParams& output) {
@@ -555,6 +557,8 @@ void CheckSolverParams(const SolverParams& solver_params) {
   NekRTError(source_iter.spherical_harmonics_degree < 0,
              "solver.source_iterations.spherical_harmonics_degree must be at "
              "least 0.");
+  NekRTError(solver_params.gmres_angular_flux_degree < 0,
+             "solver.gmres_angular_flux_degree must be at least 0.");
 }
 
 }  // namespace nekrt
