@@ -9,7 +9,7 @@ namespace nekrt {
  * @brief Available run modes.
  *
  */
-enum class RunMode { FixedSource };
+enum class RunMode { FixedSource, KEigenvalue };
 
 /**
  * @brief Available output file formats.
