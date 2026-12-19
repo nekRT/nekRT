@@ -45,6 +45,16 @@ class RealSphericalHarmonics {
                                           const size_t n) const;
 
   /**
+   * @brief Get the column vector of harmonics evaluated at ordinate n
+   *
+   * @param harmonics Vector to fill with spherical harmonics
+   * @param n Ordinate index
+   */
+  void GetHarmonics(mfem::Vector& harmonics, const int n) const {
+    harmonics_.GetColumn(n, harmonics);
+  }
+
+  /**
    * @brief Compute and return the contribution of the values to the spherical
    * harmonics moments. For example, the spherical harmonics moments of the
    * angular flux in group g is:
