@@ -305,7 +305,8 @@ void ReadMaterials(const ryml::ConstNodeRef& root,
     Require(entry, {"scatter_xs"}).load(&scatter);
     material.scatter_moments =
         FlattenScatter(scatter, material.total_xs.size(), material.name);
-    Require(entry, {"nu_sigma_f"}).load(&material.nu_sigma_fs);
+    Require(entry, {"nu"}).load(&material.nu);
+    Require(entry, {"sigma_f"}).load(&material.sigma_fs);
     Require(entry, {"chi"}).load(&material.chis);
   }
 }
@@ -513,8 +514,10 @@ void CheckMaterialParams(const std::vector<MaterialParams>& material_params) {
                              material.scatter_moments[i]);
     }
 
-    NekRTError(material.nu_sigma_fs.size() == num_groups,
-               "nu_sigma_fs must have the same number of groups as total_xs.");
+    NekRTError(material.sigma_fs.size() == num_groups,
+               "sigma_fs must have the same number of groups as total_xs.");
+    NekRTError(material.nu.size() == num_groups,
+               "nu must have the same number of groups as total_xs.");
     NekRTError(material.chis.size() == num_groups,
                "chis must have the same number of groups as total_xs.");
 

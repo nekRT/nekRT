@@ -28,8 +28,11 @@ struct Material {
   /// Legendre moments are in 1/cm.
   std::vector<double> scatter_moments;
 
-  /// \f$\nu\Sigma_f\f$ values stored as a vector in *increasing* energy group.
-  std::vector<double> nu_sigma_fs;
+  /// Number of neutrons born on average via fission per energy group.
+  std::vector<double> nu;
+
+  /// Group-wise fission cross sections in 1/cm
+  std::vector<double> fission_xs;
 
   /// \f$\xi\f$ fraction of the number of neutrons born into an energy group.
   /// Values are stored as a vector in *increasing* energy group.
@@ -70,7 +73,7 @@ inline double GetScatterMoment(const int moment_number,
  * @return double
  */
 inline double GetNuSigmaF(const int group, const Material& material) {
-  return material.nu_sigma_fs.at(group);
+  return material.nu.at(group) * material.fission_xs.at(group);
 }
 
 /**

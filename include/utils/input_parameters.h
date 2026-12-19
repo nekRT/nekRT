@@ -66,8 +66,13 @@ struct MaterialParams {
   /// `total_xs.size()`. Holds `G * G` entries per listed moment.
   std::vector<double> scatter_moments;
 
-  /// \f$\nu\Sigma_f\f$ values stored as a vector in *increasing* energy group.
-  std::vector<double> nu_sigma_fs;
+  /// Number of neutrons produced per fission event, ordered lowest energy group
+  /// to highest.
+  std::vector<double> nu;
+
+  /// Total cross sections per group in 1/cm, values stored as a vector in
+  /// *increasing* energy group.
+  std::vector<double> sigma_fs;
 
   /// \f$\xi\f$ fraction of the number of neutrons born into an energy group.
   /// Values are stored as a vector in *increasing* energy group.
