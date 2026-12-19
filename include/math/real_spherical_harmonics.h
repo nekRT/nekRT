@@ -12,6 +12,17 @@
 #include "quadrature/quadrature.h"
 
 namespace nekrt {
+/**
+ * @brief Index into the real spherical harmonics.
+ *
+ * @param degree Degree
+ * @param order Order
+ * @return size_t
+ */
+inline size_t RSHFlatIndex(const int degree, const int order) {
+  return order + degree + degree * degree;
+}
+
 class RealSphericalHarmonics {
  public:
   /**
@@ -45,13 +56,16 @@ class RealSphericalHarmonics {
                                           const size_t n) const;
 
   /**
-   * @brief Get the column vector of harmonics evaluated at ordinate n
+   * @brief Get the harmonic of given degree and order evaluated at ordinate n
    *
-   * @param harmonics Vector to fill with spherical harmonics
-   * @param n Ordinate index
+   * @param degree
+   * @param order
+   * @param n
+   * @return double
    */
-  void GetHarmonics(mfem::Vector& harmonics, const int n) const {
-    harmonics_.GetColumn(n, harmonics);
+  inline double GetHarmonic(const int degree, const int order,
+                            const int n) const {
+    return harmonics_(RSHFlatIndex(degree, order), n);
   }
 
   /**
@@ -75,6 +89,8 @@ class RealSphericalHarmonics {
    * @return mfem::Vector
    */
   mfem::Vector GetMomentContribution(const mfem::Vector& vals, const size_t n);
+
+  int degree() const { return degree_; }
 
  private:
   /// @brief Spherical quadrature set. Held as a reference in case the
@@ -114,17 +130,6 @@ class RealSphericalHarmonics {
   }
 
   /**
-   * @brief Index into the real spherical harmonics.
-   *
-   * @param degree Degree
-   * @param order Order
-   * @return size_t
-   */
-  inline size_t RSHFlatIndex(const int degree, const int order) {
-    return order + degree + degree * degree;
-  }
-
-  /**
    * @brief Compute the associated Legendre polynomials for a given ordinate
    * index "n" from the stored spherical quadrature set. Only values for order
    * >= 0 are computed because the spherical harmonic moments for m < 0 are
@@ -136,6 +141,7 @@ class RealSphericalHarmonics {
    */
   mfem::Vector ComputeALPs(const size_t n);
 };
+
 }  // namespace nekrt
 
 #endif  // NEKRT_MATH_REAL_SPHERICAL_HARMONICS_H_
