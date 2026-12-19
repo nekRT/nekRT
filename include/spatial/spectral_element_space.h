@@ -4,10 +4,6 @@
 #ifndef NEKRT_SPATIAL_SPECTRAL_ELEMENT_SPACE_H_
 #define NEKRT_SPATIAL_SPECTRAL_ELEMENT_SPACE_H_
 
-#include <fem/fe_coll.hpp>
-#include <fem/fespace.hpp>
-#include <fem/restriction.hpp>
-#include <linalg/operator.hpp>
 #include <mfem.hpp>
 
 #include "utils/input_parameters.h"
@@ -18,12 +14,12 @@ class SpectralElementSpace {
   SpectralElementSpace(mfem::Mesh& mesh, const SpatialParams& spatial_params);
 
   int order() const { return order_; }
-  mfem::FiniteElementSpace& h1_space() const { return h1_space_; }
-  mfem::FiniteElementSpace& l2_space() const { return l2_space_; }
+  mfem::FiniteElementSpace& h1_space() { return h1_space_; }
+  mfem::FiniteElementSpace& l2_space() { return l2_space_; }
   const mfem::IntegrationRule& volume_rule() const { return *volume_rule_; }
   const mfem::IntegrationRule& face_rule() const { return *face_rule_; }
   const mfem::ElementRestrictionOperator* element_restriction() const {
-    return *h1_space_.GetElementRestriction(
+    return h1_space_.GetElementRestriction(
         mfem::ElementDofOrdering::LEXICOGRAPHIC);
   }
 

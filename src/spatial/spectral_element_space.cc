@@ -3,9 +3,6 @@
 
 #include "spatial/spectral_element_space.h"
 
-#include <fem/fe/fe_base.hpp>
-#include <fem/fe_coll.hpp>
-
 namespace nekrt {
 SpectralElementSpace::SpectralElementSpace(mfem::Mesh& mesh,
                                            const SpatialParams& spatial_params)
