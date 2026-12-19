@@ -101,8 +101,12 @@ mfem::Vector RealSphericalHarmonics::ComputeALPs(const size_t n) {
 
 double RealSphericalHarmonics::DirectSphericalHarmonicTransform(
     const mfem::Vector& moments, const size_t n) const {
+  NEKRT_ASSERT(moments.Size() <= n_harmonics_,
+               "Size of spherical harmonic moments is greater than the number "
+               "of harmonics precomputed.");
   double sum = 0.0;
-  for (auto i = 0; i < n_harmonics_; i++) sum += moments[i] * harmonics_(i, n);
+  for (auto i = 0; i < moments.Size(); i++)
+    sum += moments[i] * harmonics_(i, n);
   return sum;
 }
 
