@@ -4,7 +4,12 @@
 #include "physics.h"
 
 #include <cmath>
+#include <linalg/blockvector.hpp>
 #include <linalg/vector.hpp>
+
+#include "materials/material.h"
+#include "math/real_spherical_harmonics.h"
+#include "quadrature/quadrature.h"
 
 namespace nekrt {
 mfem::Vector ConstructScatterSource(
@@ -34,6 +39,41 @@ mfem::Vector ConstructFissionSource(const mfem::BlockVector& flux_moments,
 
   mfem::Vector zeroth_flux_moments;
   for (auto g_prime = 0; g_prime < material.total_xs.size(); g_prime++) {
+  }
+}
+
+void UpdateFluxMoments(mfem::BlockVector& flux_moments, const int n,
+                       const int group, const RealSphericalHarmonics& rsh,
+                       const QuadSet2D& spherical_quad_set,
+                       const mfem::Vector& angular_flux) {
+  const auto quad_weight = spherical_quad_set.weights[n];
+
+  for (auto l = 0; l <= rsh.degree(); l++) {
+    for (auto m = -l; m <= rsh.degree(); m++) {
+      flux_moments.GetBlock(group).Add(quad_weight * rsh.GetHarmonic(l, m, n),
+                                       angular_flux);
+    }
+  }
+}
+
+void UpdateScatterMoments(mfem::BlockVector& scatter_moments, const int n,
+                          const int group, const int n_groups,
+                          const RealSphericalHarmonics& rsh,
+                          const QuadSet2D& spherical_quad_set,
+                          const mfem::Vector& angular_flux,
+                          const Material& material) {
+  const auto quad_weight = spherical_quad_set.weights[n];
+
+  for (auto l = 0; l <= rsh.degree(); l++) {
+    for (auto m = -l; m <= rsh.degree(); m++) {
+      for (auto g_prime = 0; g_prime < n_groups; g_prime++) {
+        scatter_moments.GetBlock(g_prime).Add(
+            quad_weight *
+                GetScatterMoment(l, g_prime, group, material, n_groups) *
+                rsh.GetHarmonic(l, m, n),
+            angular_flux);
+      }
+    }
   }
 }
 }  // namespace nekrt

@@ -40,6 +40,16 @@ mfem::Vector ConstructScatterSource(
 mfem::Vector ConstructFissionSource(const mfem::BlockVector& flux_moments,
                                     const int group, const double k_eff,
                                     const Material& material);
+
+void UpdateFluxMoments(mfem::BlockVector& flux_moments, const int n,
+                       const int group, const RealSphericalHarmonics& rsh,
+                       const QuadSet2D& spherical_quad_set,
+                       const mfem::Vector& angular_flux);
+
+void UpdateScatterMoments(mfem::BlockVector& flux_moments, const int n,
+                          const int group, const RealSphericalHarmonics& rsh,
+                          const QuadSet2D& spherical_quad_set,
+                          const mfem::Vector& angular_flux);
 }  // namespace nekrt
 
 #endif  // NEKRT_PHYSICS_H_
