@@ -217,7 +217,9 @@ TEST(RealSphericalHarmonics, AccessorMatchesClosedForms) {
     const mfem::Vector expected =
         ClosedForms(Azimuth(quad_set, n), PolarCosine(quad_set, n));
     for (int i = 0; i < NumHarmonics(3); i++) {
-      EXPECT_NEAR(harmonics.Harmonic(i, n), expected[i], kExpNearTolerance)
+      const int l = static_cast<int>(std::sqrt(i + 0.5));
+      EXPECT_NEAR(harmonics.GetHarmonic(l, i - l * l - l, n), expected[i],
+                  kExpNearTolerance)
           << "harmonic=" << i << " ordinate=" << n;
     }
   }

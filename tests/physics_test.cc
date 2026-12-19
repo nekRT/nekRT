@@ -71,7 +71,8 @@ mfem::Vector ExpansionCoefficients(const int n_moments) {
 std::vector<Material> MakeMaterials() {
   Material a;
   a.total_xs = {1.0, 2.0};
-  a.nu_sigma_fs = {0.02, 0.3};
+  a.nu = {2.5, 2.4};
+  a.fission_xs = {0.008, 0.125};
   a.chis = {0.9, 0.1};
   a.n_legendre_moments = 2;
   // [l][from][to]
@@ -80,7 +81,8 @@ std::vector<Material> MakeMaterials() {
 
   Material b;
   b.total_xs = {1.5, 2.5};
-  b.nu_sigma_fs = {0.05, 0.6};
+  b.nu = {2.6, 2.45};
+  b.fission_xs = {0.02, 0.25};
   b.chis = {0.7, 0.3};
   b.n_legendre_moments = 1;
   b.scatter_moments = {0.6, 0.2, 0.03, 0.9};  // l = 0
@@ -96,6 +98,13 @@ double ScatterXS(const Material& material, const int l, const int from,
 }
 
 int Degree(const int lm) { return static_cast<int>(std::sqrt(lm + 0.5)); }
+
+// Y_lm(Omega_n) for the flat index lm = l * l + l + m.
+double Y(const RealSphericalHarmonics& harmonics, const int lm,
+         const size_t n) {
+  const int l = Degree(lm);
+  return harmonics.GetHarmonic(l, lm - l * l - l, static_cast<int>(n));
+}
 
 // ---------------------------------------------------------------------------
 // UpdateFluxMoments: phi^g_{lm,new} += w_n psi_n^g Y_lm(Omega_n) (Eq. 2.11)
@@ -173,7 +182,7 @@ TEST(UpdateFluxMoments, AddsToExistingMoments) {
   for (int lm = 0; lm < n_moments; lm++) {
     for (int i = 0; i < kNumDofs; i++) {
       EXPECT_NEAR(phi.GetBlock(lm)[i],
-                  1.0 + weight * harmonics.Harmonic(lm, n) * psi[i], kTolerance)
+                  1.0 + weight * Y(harmonics, lm, n) * psi[i], kTolerance)
           << "lm=" << lm << " dof=" << i;
       EXPECT_EQ(phi.GetBlock(n_moments + lm)[i], 1.0) << "group 1 lm=" << lm;
     }
@@ -303,7 +312,7 @@ TEST(UpdateScatterMoments, AddsToExistingMoments) {
         for (int j = 0; j < kNodesPerElement; j++) {
           const int i = e * kNodesPerElement + j;
           EXPECT_NEAR(block[i],
-                      1.0 + weight * xs * psi_e[i] * harmonics.Harmonic(lm, n),
+                      1.0 + weight * xs * psi_e[i] * Y(harmonics, lm, n),
                       kTolerance)
               << "to=" << to << " lm=" << lm << " e=" << e << " j=" << j;
         }
@@ -391,8 +400,8 @@ TEST(ConstructFissionSource, UsesEachElementsMaterialAndOnlyPhi00) {
   SpatialParams params;
   params.order = 2;
   SpectralElementSpace space(mesh, params);
-  const mfem::Operator& restriction = space.element_restriction();
-  const int h1_size = space.fe_space().GetVSize();
+  const mfem::Operator& restriction = *space.element_restriction();
+  const int h1_size = space.h1_space().GetVSize();
   const int l2_size = space.l2_space().GetVSize();
   const int nodes_per_element = l2_size / mesh.GetNE();
 
@@ -408,7 +417,7 @@ TEST(ConstructFissionSource, UsesEachElementsMaterialAndOnlyPhi00) {
     mfem::FunctionCoefficient f([g](const mfem::Vector& r) {
       return (g + 1) * (1.0 + r(0) + 2.0 * r(1));
     });
-    mfem::GridFunction phi00(&space.fe_space(),
+    mfem::GridFunction phi00(&space.h1_space(),
                              phi_outer.GetBlock(g * n_phi_moments).GetData());
     phi00.ProjectCoefficient(f);
     restriction.Mult(phi00, phi00_e[g]);
@@ -427,7 +436,7 @@ TEST(ConstructFissionSource, UsesEachElementsMaterialAndOnlyPhi00) {
         const int i = e * nodes_per_element + j;
         double expected = 0.0;
         for (int g_prime = 0; g_prime < kNumGroups; g_prime++) {
-          expected += material.nu_sigma_fs[g_prime] * phi00_e[g_prime][i];
+          expected += GetNuSigmaF(g_prime, material) * phi00_e[g_prime][i];
         }
         expected *= material.chis[g] / (Sqrt4Pi() * k_eff);
         EXPECT_NEAR(q_fission[i], expected, kTolerance)

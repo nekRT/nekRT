@@ -5,6 +5,7 @@
 #define NEKRT_PHYSICS_H_
 
 #include <mfem.hpp>
+#include <vector>
 
 #include "materials/material.h"
 #include "math/real_spherical_harmonics.h"
@@ -28,18 +29,37 @@ mfem::Vector ConstructScatterSource(
     const size_t n);
 
 /**
- * @brief Constructs the fission source vector for a particular energy group.
+ * @brief Constructs the isotropic fission source for an energy group on the
+ * element-local (L2) nodes:
  *
- * @param flux_moments Block vector of all spherical harmonic flux moments. Only
- * the 00 moment will be used.
- * @param group Group
+ * \f[
+ * q^g_{fission}[e,j] = \frac{\chi^g_e}{\sqrt{4\pi}k_{eff}}\sum_{g'}
+ * \nu\Sigma_{f,e}^{g'}\phi^{g'}_{00}[e,j]
+ * \f]
+ *
+ * Each element uses the cross sections of its own material, so the source is
+ * exact at material interfaces.
+ *
+ * @param flux_moments Field-major H1 flux moments; block
+ * `g * n_flux_moments + lm` is moment lm of group g. Only the 00 moments are
+ * used.
+ * @param element_restriction H1 to element-node (L2 GLL, lexicographic) map
+ * @param group Group the source is born into
  * @param k_eff Current k-effective value in simulation
- * @param material Material
- * @return mfem::Vector
+ * @param n_flux_moments Number of flux moments per group, (L_phi + 1)^2
+ * @param element_materials Material index of each element
+ * @param materials Materials in simulation
+ * @param phi00_e Workspace of the L2 size, overwritten
+ * @param fission_source L2-sized source vector to overwrite
  */
-mfem::Vector ConstructFissionSource(const mfem::BlockVector& flux_moments,
-                                    const int group, const double k_eff,
-                                    const Material& material);
+void ConstructFissionSource(const mfem::BlockVector& flux_moments,
+                            const mfem::Operator& element_restriction,
+                            const int group, const double k_eff,
+                            const int n_flux_moments,
+                            const mfem::Array<int>& element_materials,
+                            const std::vector<Material>& materials,
+                            mfem::Vector& phi00_e,
+                            mfem::Vector& fission_source);
 
 void UpdateFluxMoments(mfem::BlockVector& flux_moments, const int n,
                        const int group, const RealSphericalHarmonics& rsh,

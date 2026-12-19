@@ -62,7 +62,7 @@ TEST_P(SpectralElementSpaceTest, HasContinuousDofCount) {
   // 3 x 2 elements in 2D, 2 x 2 x 1 in 3D.
   const int expected = dim_ == 2 ? (3 * p + 1) * (2 * p + 1)
                                  : (2 * p + 1) * (2 * p + 1) * (p + 1);
-  EXPECT_EQ(space.fe_space().GetVSize(), expected);
+  EXPECT_EQ(space.h1_space().GetVSize(), expected);
 }
 
 // Collocation: the GLL volume rule has one point per element node, and the
@@ -70,7 +70,7 @@ TEST_P(SpectralElementSpaceTest, HasContinuousDofCount) {
 TEST_P(SpectralElementSpaceTest, RulesAreCollocatedWithTheNodes) {
   SpectralElementSpace space(mesh_, MakeSpatialParams(order_));
   EXPECT_EQ(space.volume_rule().GetNPoints(),
-            space.fe_space().GetFE(0)->GetDof());
+            space.h1_space().GetFE(0)->GetDof());
   EXPECT_EQ(space.face_rule().GetNPoints(), IntPow(order_ + 1, dim_ - 1));
 }
 
@@ -78,7 +78,7 @@ TEST_P(SpectralElementSpaceTest, RulesAreCollocatedWithTheNodes) {
 // applied by pointwise multiplication with the diagonal mass.
 TEST_P(SpectralElementSpaceTest, VolumeRulePointsAreTheNodes) {
   SpectralElementSpace space(mesh_, MakeSpatialParams(order_));
-  const mfem::IntegrationRule& nodes = space.fe_space().GetFE(0)->GetNodes();
+  const mfem::IntegrationRule& nodes = space.h1_space().GetFE(0)->GetNodes();
   const mfem::IntegrationRule& rule = space.volume_rule();
   ASSERT_EQ(nodes.GetNPoints(), rule.GetNPoints());
 
@@ -108,8 +108,8 @@ TEST_P(SpectralElementSpaceTest, L2TwinHasElementLocalDofCount) {
 
 TEST_P(SpectralElementSpaceTest, ElementRestrictionMapsH1ToL2Twin) {
   SpectralElementSpace space(mesh_, MakeSpatialParams(order_));
-  const mfem::Operator& restriction = space.element_restriction();
-  EXPECT_EQ(restriction.Width(), space.fe_space().GetVSize());
+  const mfem::Operator& restriction = *space.element_restriction();
+  EXPECT_EQ(restriction.Width(), space.h1_space().GetVSize());
   EXPECT_EQ(restriction.Height(), space.l2_space().GetVSize());
 }
 
@@ -127,13 +127,13 @@ TEST_P(SpectralElementSpaceTest, ElementRestrictionMatchesL2Interpolation) {
            11.0 * y * z;
   });
 
-  mfem::GridFunction h1(&space.fe_space());
+  mfem::GridFunction h1(&space.h1_space());
   h1.ProjectCoefficient(f);
   mfem::GridFunction l2(&space.l2_space());
   l2.ProjectCoefficient(f);
 
   mfem::Vector restricted(space.l2_space().GetVSize());
-  space.element_restriction().Mult(h1, restricted);
+  space.element_restriction()->Mult(h1, restricted);
 
   for (int i = 0; i < l2.Size(); i++) {
     EXPECT_NEAR(restricted[i], l2[i], 1e-12) << "L2 dof " << i;
