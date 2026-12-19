@@ -81,18 +81,18 @@ int main(int argc, char** argv) {
 
     nekrt::SpectralElementSpace se_space(mesh, input_params.spatial_params);
 
+    // The scattering source degree is set by the supplied Legendre moments.
+    const int scatter_source_degree = material_bank.scatter_source_degree();
+
     // Create spherical harmonics
     int highest_degree =
-        std::max(input_params.solver_params.source_iter_params
-                     .spherical_harmonics_degree,
+        std::max(scatter_source_degree,
                  input_params.solver_params.gmres_angular_flux_degree);
     nekrt::RealSphericalHarmonics spherical_harmonics(angular_quad_set,
                                                       highest_degree);
 
     // Create source moments
-    int n_source_moments = input_params.solver_params.source_iter_params
-                               .spherical_harmonics_degree +
-                           1;
+    int n_source_moments = scatter_source_degree + 1;
     n_source_moments *= n_source_moments;
     Array<int> source_offsets(n_groups * n_source_moments + 1);
     for (auto i = 0; i < source_offsets.Size(); i++) {

@@ -19,7 +19,7 @@ namespace nekrt {
 // A complete two-group input.
 constexpr char kValidYaml[] = R"(version: 0
 problem:
-  name: lathrop
+  name: test
   mode: fixed_source
 mesh:
   filename: lathrop.msh
@@ -32,9 +32,15 @@ materials:
   - name: fuel
     total_xs: [0.75, 1.5]
     scatter_xs: [[[0.1, 0.2], [0.3, 0.4]]]
+    nu: [0, 0]
+    fission_xs: [1.0, 0]
+    chi: [0.0, 1.0]
   - name: moderator
     total_xs: [2.0, 3.0]
     scatter_xs: [[[0.5, 0.6], [0.7, 0.8]]]
+    nu: [0, 0]
+    fission_xs: [0, 0]
+    chi: [0.0, 0.0]
 sources:
   - name: square_source
     type: volumetric
@@ -54,10 +60,10 @@ spatial:
   node_placement: gauss_lobatto_legendre
   order: 2
 solver:
+  gmres_angular_flux_degree: 0
   source_iterations:
     tolerance: 1.0e-6
     max_iterations: 50
-    spherical_harmonics_degree: 3
 output:
   format: vtkhdf
   export_values: [scalar_flux, angular_flux]
@@ -85,7 +91,7 @@ std::string ParseErrorMessage(const std::string& yaml) {
 
 TEST(InputParameters, ReadsProblemAndMesh) {
   const InputParameters input = ParseInputString(kValidYaml);
-  EXPECT_EQ(input.problem_params.name, "lathrop");
+  EXPECT_EQ(input.problem_params.name, "test");
   EXPECT_EQ(input.problem_params.run_mode, RunMode::FixedSource);
   EXPECT_EQ(input.mesh_params.filename, "lathrop.msh");
 }
@@ -144,23 +150,21 @@ TEST(InputParameters, ReadsNumbers) {
             QuadSetType::GaussLobattoLegendre);
   EXPECT_DOUBLE_EQ(input.solver_params.source_iter_params.tolerance, 1.0e-6);
   EXPECT_EQ(input.solver_params.source_iter_params.max_iterations, 50u);
-  EXPECT_EQ(input.solver_params.source_iter_params.spherical_harmonics_degree,
-            3);
+  EXPECT_EQ(input.solver_params.gmres_angular_flux_degree, 0);
 }
 
-TEST(InputParameters, SphericalHarmonicsDegreeIsRequired) {
+TEST(InputParameters, GmresAngularFluxDegreeIsRequired) {
   const std::string what =
-      ParseErrorMessage(Modified("    spherical_harmonics_degree: 3\n", ""));
-  EXPECT_NE(what.find("'solver.source_iterations.spherical_harmonics_degree'"),
-            std::string::npos)
+      ParseErrorMessage(Modified("  gmres_angular_flux_degree: 0\n", ""));
+  EXPECT_NE(what.find("'solver.gmres_angular_flux_degree'"), std::string::npos)
       << what;
 }
 
-TEST(InputParameters, SphericalHarmonicsDegreeZeroIsValid) {
-  const InputParameters input = ParseInputString(Modified(
-      "spherical_harmonics_degree: 3", "spherical_harmonics_degree: 0"));
-  EXPECT_EQ(input.solver_params.source_iter_params.spherical_harmonics_degree,
-            0);
+// The fixture uses degree 0, and parsing also runs the value checks.
+TEST(InputParameters, GmresAngularFluxDegreeZeroIsValid) {
+  InputParameters input;
+  ASSERT_NO_THROW(input = ParseInputString(kValidYaml));
+  EXPECT_EQ(input.solver_params.gmres_angular_flux_degree, 0);
 }
 
 TEST(InputParameters, ReadsExportValuesInOrder) {
@@ -206,6 +210,13 @@ TEST(InputParameters, ReadsMaterialsAndFlattensScatter) {
   EXPECT_EQ(input.materials[1].name, "moderator");
   EXPECT_EQ(input.materials[1].scatter_moments,
             (std::vector<double>{0.5, 0.6, 0.7, 0.8}));
+
+  EXPECT_EQ(input.materials[0].nu, (std::vector<double>{0.0, 0.0}));
+  EXPECT_EQ(input.materials[0].fission_xs, (std::vector<double>{1.0, 0.0}));
+  EXPECT_EQ(input.materials[0].chis, (std::vector<double>{0.0, 1.0}));
+  EXPECT_EQ(input.materials[1].nu, (std::vector<double>{0.0, 0.0}));
+  EXPECT_EQ(input.materials[1].fission_xs, (std::vector<double>{0.0, 0.0}));
+  EXPECT_EQ(input.materials[1].chis, (std::vector<double>{0.0, 0.0}));
 }
 
 TEST(InputParameters, RaggedScatterThrows) {
@@ -353,7 +364,7 @@ TEST(InputParameters, ReadsFileAndPrefixesErrorsWithFilename) {
   const std::string good = testing::TempDir() + "good.yaml";
   std::ofstream(good) << kValidYaml;
   const InputParameters input = ReadInputFile(good);
-  EXPECT_EQ(input.problem_params.name, "lathrop");
+  EXPECT_EQ(input.problem_params.name, "test");
   EXPECT_EQ(input.mesh_params.filename, ResolveMeshPath(good, "lathrop.msh"));
 
   const std::string bad = testing::TempDir() + "bad.yaml";
@@ -375,6 +386,10 @@ TEST(InputParameters, ReadsLathropExample) {
   ASSERT_EQ(input.materials.size(), 1u);
   EXPECT_EQ(input.materials[0].total_xs, (std::vector<double>{0.75}));
   EXPECT_EQ(input.materials[0].scatter_moments, (std::vector<double>{0.5}));
+  EXPECT_EQ(input.materials[0].nu, (std::vector<double>{0.0}));
+  EXPECT_EQ(input.materials[0].fission_xs, (std::vector<double>{0.0}));
+  EXPECT_EQ(input.materials[0].chis, (std::vector<double>{1.0}));
+  EXPECT_EQ(input.solver_params.gmres_angular_flux_degree, 1);
   ASSERT_EQ(input.sources.size(), 1u);
   ASSERT_EQ(input.sources[0].strengths.size(), 1u);
   EXPECT_DOUBLE_EQ(input.sources[0].strengths[0],
@@ -388,7 +403,7 @@ TEST(InputParameters, ReadsLathropExample) {
 TEST(InputParameters, AcceptsDocumentMarkers) {
   EXPECT_EQ(ParseInputString(std::string("---\n") + kValidYaml + "...\n")
                 .problem_params.name,
-            "lathrop");
+            "test");
 }
 
 TEST(InputParameters, RejectsMultipleDocuments) {
@@ -467,6 +482,16 @@ TEST(InputChecks, MaterialsMustHaveTheSameNumberOfGroups) {
       {"Material 'moderator'", "same number of groups"});
 }
 
+TEST(InputChecks, FissionDataMustMatchGroupCount) {
+  ExpectParseErrorContains(Modified("nu: [0, 0]", "nu: [0]"),
+                           {"Material 'fuel'", "nu", "same number of groups"});
+  ExpectParseErrorContains(
+      Modified("fission_xs: [1.0, 0]", "fission_xs: [1.0]"),
+      {"Material 'fuel'", "fission_xs", "same number of groups"});
+  ExpectParseErrorContains(Modified("chi: [0.0, 1.0]", "chi: [0.0, 1.0, 0.0]"),
+                           {"Material 'fuel'", "chi", "same number of groups"});
+}
+
 TEST(InputChecks, DuplicateRegionNameThrows) {
   ExpectParseErrorContains(
       Modified("name: moderator_region", "name: fuel_region"),
@@ -515,9 +540,8 @@ TEST(InputChecks, InvalidSolverSettingsThrow) {
   ExpectParseErrorContains(Modified("max_iterations: 50", "max_iterations: 0"),
                            {"max_iterations", "at least 1"});
   ExpectParseErrorContains(
-      Modified("spherical_harmonics_degree: 3",
-               "spherical_harmonics_degree: -1"),
-      {"solver.source_iterations.spherical_harmonics_degree"});
+      Modified("gmres_angular_flux_degree: 0", "gmres_angular_flux_degree: -1"),
+      {"solver.gmres_angular_flux_degree"});
 }
 
 TEST(InputChecks, ValidInputPassesEveryCheck) {
@@ -538,6 +562,9 @@ MaterialParams MakeMaterial(const std::string& name) {
   material.name = name;
   material.total_xs = {1.0};
   material.scatter_moments = {0.5};
+  material.nu = {0.0};
+  material.fission_xs = {0.0};
+  material.chis = {0.0};
   return material;
 }
 

@@ -70,9 +70,9 @@ struct MaterialParams {
   /// to highest.
   std::vector<double> nu;
 
-  /// Total cross sections per group in 1/cm, values stored as a vector in
+  /// Fission cross sections per group in 1/cm, values stored as a vector in
   /// *increasing* energy group.
-  std::vector<double> sigma_fs;
+  std::vector<double> fission_xs;
 
   /// \f$\xi\f$ fraction of the number of neutrons born into an energy group.
   /// Values are stored as a vector in *increasing* energy group.
@@ -119,9 +119,6 @@ struct SourceIterParams {
 
   /// Maximum number of source iterations.
   unsigned int max_iterations = 100;
-
-  /// @brief Degree of spherical harmonics to store for the source.
-  int spherical_harmonics_degree;
 };
 
 /**

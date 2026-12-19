@@ -21,6 +21,9 @@ materials:
   - name: lathrop_material
     total_xs: [0.75]
     scatter_xs: [[[0.5]]]
+    nu: [0.0]
+    fission_xs: [0.0]
+    chi: [1.0]
 
 sources:
   - name: square_source
@@ -45,10 +48,10 @@ spatial:
   order: 2
 
 solver:
+  gmres_angular_flux_degree: 1
   source_iterations:
     tolerance: 1.0e-8
     max_iterations: 50
-    spherical_harmonics_degree: 1
 
 output:
   format: vtkhdf

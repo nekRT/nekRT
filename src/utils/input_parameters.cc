@@ -238,8 +238,6 @@ void ReadSourceIter(const ryml::ConstNodeRef& root,
       .load(&si_params.tolerance);
   Require(root, {"solver", "source_iterations", "max_iterations"})
       .load(&si_params.max_iterations);
-  Require(root, {"solver", "source_iterations", "spherical_harmonics_degree"})
-      .load(&si_params.spherical_harmonics_degree);
 }
 
 void ReadSolver(const ryml::ConstNodeRef& root, SolverParams& solver) {
@@ -306,7 +304,7 @@ void ReadMaterials(const ryml::ConstNodeRef& root,
     material.scatter_moments =
         FlattenScatter(scatter, material.total_xs.size(), material.name);
     Require(entry, {"nu"}).load(&material.nu);
-    Require(entry, {"sigma_f"}).load(&material.sigma_fs);
+    Require(entry, {"fission_xs"}).load(&material.fission_xs);
     Require(entry, {"chi"}).load(&material.chis);
   }
 }
@@ -514,12 +512,14 @@ void CheckMaterialParams(const std::vector<MaterialParams>& material_params) {
                              material.scatter_moments[i]);
     }
 
-    NekRTError(material.sigma_fs.size() == num_groups,
-               "sigma_fs must have the same number of groups as total_xs.");
-    NekRTError(material.nu.size() == num_groups,
-               "nu must have the same number of groups as total_xs.");
-    NekRTError(material.chis.size() == num_groups,
-               "chis must have the same number of groups as total_xs.");
+    NekRTError(material.fission_xs.size() != num_groups,
+               prefix +
+                   "fission_xs must have the same number of groups as "
+                   "total_xs.");
+    NekRTError(material.nu.size() != num_groups,
+               prefix + "nu must have the same number of groups as total_xs.");
+    NekRTError(material.chis.size() != num_groups,
+               prefix + "chi must have the same number of groups as total_xs.");
 
     NekRTError(num_groups != material_params.front().total_xs.size(),
                prefix + "has " + std::to_string(num_groups) +
@@ -564,9 +564,6 @@ void CheckSolverParams(const SolverParams& solver_params) {
   NekRTError(source_iter.max_iterations < 1,
              "`solver.source_iterations.max_iterations` must be at "
              "least 1.");
-  NekRTError(source_iter.spherical_harmonics_degree < 0,
-             "solver.source_iterations.spherical_harmonics_degree must be at "
-             "least 0.");
   NekRTError(solver_params.gmres_angular_flux_degree < 0,
              "solver.gmres_angular_flux_degree must be at least 0.");
 }

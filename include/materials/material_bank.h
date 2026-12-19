@@ -57,12 +57,25 @@ class MaterialBank {
     return materials_.at(material_id).n_legendre_moments;
   }
 
+  /**
+   * @brief Get the degree of the scattering source spherical harmonics
+   * expansion, \f$L_q\f$. Scattering moments past those a material supplies
+   * are zero, so this is the largest Legendre degree (number of Legendre
+   * moments minus one) over all materials.
+   *
+   * @return int
+   */
+  int scatter_source_degree() const { return scatter_source_degree_; }
+
  private:
   /// @brief Materials in simulation
   const std::vector<Material> materials_;
 
   /// @brief Number of energy groups
   const int n_groups_;
+
+  /// @brief Scattering source expansion degree, \f$L_q\f$
+  const int scatter_source_degree_;
 
   /**
    * @brief Builds the vector of materials used in the simulation.
