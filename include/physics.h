@@ -15,20 +15,23 @@ namespace nekrt {
 /**
  * @brief Computes the scattering source for a given energy group and ordinate
  * index by performing a direct spherical harmonic transform given the scatter
- * source spherical harmonic moments.
+ * source spherical harmonic moments:
+ * \f$q_n^g = \sum_{l=0}^{L_q}\sum_{m=-l}^{l} q^g_{lm}
+ * Y_{lm}(\hat{\Omega}_n)\f$.
  *
- * @param scatter_source Source vector to overwrite
- * @param source_moments Block vector of all spherical harmonic scattering
- * source moments.
+ * @param scatter_source Element-local (L2) source vector to overwrite
+ * @param source_moments Field-major scattering source moments; block
+ * `g * (degree + 1)^2 + RSHFlatIndex(l, m)` is moment lm of group g.
  * @param spherical_harmonics Object of pre-computed spherical harmonics
  * moments.
  * @param group Group
  * @param n Ordinate number
+ * @param degree Scattering source expansion degree, \f$L_q\f$
  */
-void ConstructScatterSource(mfem::Vector scatter_source,
+void ConstructScatterSource(mfem::Vector& scatter_source,
                             const mfem::BlockVector& source_moments,
                             const RealSphericalHarmonics& spherical_harmonics,
-                            const int group, const size_t n);
+                            const int group, const size_t n, const int degree);
 
 /**
  * @brief Constructs the isotropic fission source for an energy group on the
@@ -63,15 +66,51 @@ void ConstructFissionSource(const mfem::BlockVector& flux_moments,
                             mfem::Vector& phi00_e,
                             mfem::Vector& fission_source);
 
+/**
+ * @brief Adds the contribution of ordinate n to the flux moments of a group
+ * (Eq. 2.11): \f$\phi^g_{lm} \mathrel{+}= w_n \psi^g_n
+ * Y_{lm}(\hat{\Omega}_n)\f$ for \f$l \le L_\phi\f$.
+ *
+ * @param flux_moments Field-major H1 flux moments; block
+ * `g * (degree + 1)^2 + RSHFlatIndex(l, m)` is moment lm of group g.
+ * @param n Ordinate number
+ * @param group Group of the angular flux
+ * @param rsh Pre-computed spherical harmonics
+ * @param spherical_quad_set Spherical quadrature set
+ * @param angular_flux H1 angular flux of the group along ordinate n
+ * @param degree Flux expansion degree, \f$L_\phi\f$
+ */
 void UpdateFluxMoments(mfem::BlockVector& flux_moments, const int n,
                        const int group, const RealSphericalHarmonics& rsh,
                        const QuadSet2D& spherical_quad_set,
-                       const mfem::Vector& angular_flux);
+                       const mfem::Vector& angular_flux, const int degree);
 
-void UpdateScatterMoments(mfem::BlockVector& flux_moments, const int n,
+/**
+ * @brief Adds the contribution of ordinate n in group g to the scattering
+ * source moments of every group g':
+ * \f$q^{g'}_{lm}[e,j] \mathrel{+}= w_n \Sigma_{s,l,e}^{g\to g'}
+ * \psi^g_n[e,j] Y_{lm}(\hat{\Omega}_n)\f$ for \f$l \le L_q\f$. Each element
+ * uses its own material, and \f$\Sigma_{s,l}\f$ is zero past a material's
+ * stored Legendre moments.
+ *
+ * @param scatter_moments Field-major element-local (L2) scattering source
+ * moments; block `g * (degree + 1)^2 + RSHFlatIndex(l, m)`.
+ * @param n Ordinate number
+ * @param group Group of the angular flux (scattered from)
+ * @param rsh Pre-computed spherical harmonics
+ * @param spherical_quad_set Spherical quadrature set
+ * @param angular_flux_e Angular flux of the group along ordinate n on the
+ * element-local (L2) nodes
+ * @param degree Scattering source expansion degree, \f$L_q\f$
+ * @param element_materials Material index of each element
+ * @param materials Materials in simulation
+ */
+void UpdateScatterMoments(mfem::BlockVector& scatter_moments, const int n,
                           const int group, const RealSphericalHarmonics& rsh,
                           const QuadSet2D& spherical_quad_set,
-                          const mfem::Vector& angular_flux);
+                          const mfem::Vector& angular_flux_e, const int degree,
+                          const mfem::Array<int>& element_materials,
+                          const std::vector<Material>& materials);
 }  // namespace nekrt
 
 #endif  // NEKRT_PHYSICS_H_

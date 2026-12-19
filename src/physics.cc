@@ -13,16 +13,19 @@
 #include "quadrature/quadrature.h"
 
 namespace nekrt {
-void ConstructScatterSource(mfem::Vector scatter_source,
+void ConstructScatterSource(mfem::Vector& scatter_source,
                             const mfem::BlockVector& source_moments,
                             const RealSphericalHarmonics& spherical_harmonics,
-                            const int group, const size_t n) {
-  const auto& group_source_moments = source_moments.GetBlock(group);
-  const int n_source_vals = group_source_moments.Size();
+                            const int group, const size_t n, const int degree) {
+  const int n_moments = (degree + 1) * (degree + 1);
   scatter_source = 0.0;
-  for (auto i = 0; i < n_source_vals; i++) {
-    scatter_source[i] = spherical_harmonics.DirectSphericalHarmonicTransform(
-        group_source_moments, n);
+  for (auto l = 0; l <= degree; l++) {
+    for (auto m = -l; m <= l; m++) {
+      const int lm = static_cast<int>(RSHFlatIndex(l, m));
+      scatter_source.Add(
+          spherical_harmonics.GetHarmonic(l, m, static_cast<int>(n)),
+          source_moments.GetBlock(group * n_moments + lm));
+    }
   }
 }
 
@@ -60,33 +63,51 @@ void ConstructFissionSource(const mfem::BlockVector& flux_moments,
 void UpdateFluxMoments(mfem::BlockVector& flux_moments, const int n,
                        const int group, const RealSphericalHarmonics& rsh,
                        const QuadSet2D& spherical_quad_set,
-                       const mfem::Vector& angular_flux) {
+                       const mfem::Vector& angular_flux, const int degree) {
+  const int n_moments = (degree + 1) * (degree + 1);
   const auto quad_weight = spherical_quad_set.weights[n];
 
-  for (auto l = 0; l <= rsh.degree(); l++) {
-    for (auto m = -l; m <= rsh.degree(); m++) {
-      flux_moments.GetBlock(group).Add(quad_weight * rsh.GetHarmonic(l, m, n),
-                                       angular_flux);
+  for (auto l = 0; l <= degree; l++) {
+    for (auto m = -l; m <= l; m++) {
+      const int lm = static_cast<int>(RSHFlatIndex(l, m));
+      flux_moments.GetBlock(group * n_moments + lm)
+          .Add(quad_weight * rsh.GetHarmonic(l, m, n), angular_flux);
     }
   }
 }
 
 void UpdateScatterMoments(mfem::BlockVector& scatter_moments, const int n,
-                          const int group, const int n_groups,
-                          const RealSphericalHarmonics& rsh,
+                          const int group, const RealSphericalHarmonics& rsh,
                           const QuadSet2D& spherical_quad_set,
-                          const mfem::Vector& angular_flux,
-                          const Material& material) {
+                          const mfem::Vector& angular_flux_e, const int degree,
+                          const mfem::Array<int>& element_materials,
+                          const std::vector<Material>& materials) {
+  const int n_groups = static_cast<int>(materials[0].total_xs.size());
+  const int n_moments = (degree + 1) * (degree + 1);
+  const int n_elements = element_materials.Size();
+  const int nodes_per_element = angular_flux_e.Size() / n_elements;
   const auto quad_weight = spherical_quad_set.weights[n];
 
-  for (auto l = 0; l <= rsh.degree(); l++) {
-    for (auto m = -l; m <= rsh.degree(); m++) {
+  for (auto l = 0; l <= degree; l++) {
+    for (auto m = -l; m <= l; m++) {
+      const int lm = static_cast<int>(RSHFlatIndex(l, m));
+      const double weighted_harmonic = quad_weight * rsh.GetHarmonic(l, m, n);
       for (auto g_prime = 0; g_prime < n_groups; g_prime++) {
-        scatter_moments.GetBlock(g_prime).Add(
-            quad_weight *
-                GetScatterMoment(l, g_prime, group, material, n_groups) *
-                rsh.GetHarmonic(l, m, n),
-            angular_flux);
+        mfem::Vector& moments =
+            scatter_moments.GetBlock(g_prime * n_moments + lm);
+        for (auto e = 0; e < n_elements; e++) {
+          const Material& material = materials[element_materials[e]];
+          // Sigma_{s,l} is zero past the material's stored Legendre moments.
+          if (l >= material.n_legendre_moments) continue;
+          // scattering from the swept group into g'.
+          const double coeff =
+              weighted_harmonic *
+              GetScatterMoment(l, group, g_prime, material, n_groups);
+          for (auto j = 0; j < nodes_per_element; j++) {
+            const int i = e * nodes_per_element + j;
+            moments[i] += coeff * angular_flux_e[i];
+          }
+        }
       }
     }
   }

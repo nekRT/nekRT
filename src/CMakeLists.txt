@@ -21,6 +21,7 @@ add_library(
 	mesh/attributes.cc
 	spatial/spectral_element_space.cc
 	simulation/simulation_monitor.cc
+	physics.cc
 )
 
 target_compile_features(nekrt_lib PUBLIC cxx_std_20)

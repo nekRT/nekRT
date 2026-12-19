@@ -121,8 +121,7 @@ TEST(UpdateFluxMoments, IsotropicFluxHasOnlyAZerothMoment) {
 
   const mfem::Vector psi{0.5, 2.0, 7.0};
   for (size_t n = 0; n < quad_set.n_nodes; n++) {
-    UpdateFluxMoments(psi, harmonics, quad_set.weights[n], 1, n, n_moments,
-                      phi);
+    UpdateFluxMoments(phi, n, 1, harmonics, quad_set, psi, kFluxDegree);
   }
 
   // phi_00 = integral of psi * Y_00 = psi * sqrt(4 pi)
@@ -154,8 +153,7 @@ TEST(UpdateFluxMoments, RecoversExpansionCoefficients) {
   for (size_t n = 0; n < quad_set.n_nodes; n++) {
     const double f = harmonics.DirectSphericalHarmonicTransform(c, n);
     for (int i = 0; i < kNumDofs; i++) psi[i] = (i + 1) * f;
-    UpdateFluxMoments(psi, harmonics, quad_set.weights[n], 0, n, n_moments,
-                      phi);
+    UpdateFluxMoments(phi, n, 0, harmonics, quad_set, psi, kFluxDegree);
   }
 
   for (int lm = 0; lm < n_moments; lm++) {
@@ -174,10 +172,10 @@ TEST(UpdateFluxMoments, AddsToExistingMoments) {
   mfem::BlockVector phi = MakeMoments(n_moments, kNumDofs);
   phi = 1.0;
 
-  const size_t n = 3;
-  const double weight = 0.25;
+  const int n = 3;
+  const double weight = quad_set.weights[n];
   const mfem::Vector psi{0.5, 2.0, 7.0};
-  UpdateFluxMoments(psi, harmonics, weight, 0, n, n_moments, phi);
+  UpdateFluxMoments(phi, n, 0, harmonics, quad_set, psi, kFluxDegree);
 
   for (int lm = 0; lm < n_moments; lm++) {
     for (int i = 0; i < kNumDofs; i++) {
@@ -217,7 +215,7 @@ TEST(ConstructScatterSource, SumsOnlyThatGroupThroughDegreeLq) {
   mfem::Vector q_n(kNumElementDofs);
   for (size_t n = 0; n < quad_set.n_nodes; n++) {
     q_n = 99.0;
-    ConstructScatterSource(q_old, harmonics, 1, n, n_q_moments, q_n);
+    ConstructScatterSource(q_n, q_old, harmonics, 1, n, 1);
     const double expected =
         harmonics.DirectSphericalHarmonicTransform(padded, n);
     ASSERT_EQ(q_n.Size(), kNumElementDofs);
@@ -265,8 +263,8 @@ TEST(UpdateScatterMoments, RecoversMomentsTimesElementCrossSections) {
     for (size_t n = 0; n < quad_set.n_nodes; n++) {
       const mfem::Vector psi_e =
           ElementFlux(harmonics.DirectSphericalHarmonicTransform(c, n));
-      UpdateScatterMoments(psi_e, harmonics, quad_set.weights[n], from, n,
-                           n_q_moments, element_materials, materials, q_new);
+      UpdateScatterMoments(q_new, n, from, harmonics, quad_set, psi_e,
+                           kScatterDegree, element_materials, materials);
     }
 
     for (int to = 0; to < kNumGroups; to++) {
@@ -296,12 +294,12 @@ TEST(UpdateScatterMoments, AddsToExistingMoments) {
   mfem::BlockVector q_new = MakeMoments(n_q_moments, kNumElementDofs);
   q_new = 1.0;
 
-  const size_t n = 3;
-  const double weight = 0.25;
+  const int n = 3;
+  const double weight = quad_set.weights[n];
   const int from = 1;
   const mfem::Vector psi_e = ElementFlux(1.0);
-  UpdateScatterMoments(psi_e, harmonics, weight, from, n, n_q_moments,
-                       element_materials, materials, q_new);
+  UpdateScatterMoments(q_new, n, from, harmonics, quad_set, psi_e,
+                       kScatterDegree, element_materials, materials);
 
   for (int to = 0; to < kNumGroups; to++) {
     for (int lm = 0; lm < n_q_moments; lm++) {
@@ -349,16 +347,16 @@ TEST(UpdateScatterMoments, RoundTripMatchesLegendreScatteringSource) {
   mfem::BlockVector q_new = MakeMoments(n_q_moments, kNumElementDofs);
   for (int g = 0; g < kNumGroups; g++) {
     for (int n = 0; n < n_nodes; n++) {
-      UpdateScatterMoments(ElementFlux(psi_value(g, n)), harmonics,
-                           quad_set.weights[n], g, n, n_q_moments,
-                           element_materials, materials, q_new);
+      UpdateScatterMoments(q_new, n, g, harmonics, quad_set,
+                           ElementFlux(psi_value(g, n)), degree,
+                           element_materials, materials);
     }
   }
 
   mfem::Vector q_n(kNumElementDofs);
   for (int to = 0; to < kNumGroups; to++) {
     for (int n = 0; n < n_nodes; n += 3) {
-      ConstructScatterSource(q_new, harmonics, to, n, n_q_moments, q_n);
+      ConstructScatterSource(q_n, q_new, harmonics, to, n, degree);
       for (int e = 0; e < kNumElements; e++) {
         const Material& material = materials[element_materials[e]];
         // Eq. 2.7: sum_g' sum_l sum_n' w_n' (2l+1)/(4 pi) P_l(Omega_n' .
