@@ -11,22 +11,24 @@
 #include "math/real_spherical_harmonics.h"
 
 namespace nekrt {
+
 /**
- * @brief Constructs the scatter source vector for a particular energy group,
- * \f$\vec{q}_{scatter}^g\f$, using the stored scatter source moments.
+ * @brief Computes the scattering source for a given energy group and ordinate
+ * index by performing a direct spherical harmonic transform given the scatter
+ * source spherical harmonic moments.
  *
+ * @param scatter_source Source vector to overwrite
  * @param source_moments Block vector of all spherical harmonic scattering
  * source moments.
  * @param spherical_harmonics Object of pre-computed spherical harmonics
  * moments.
  * @param group Group
  * @param n Ordinate number
- * @return mfem::Vector
  */
-mfem::Vector ConstructScatterSource(
-    const mfem::BlockVector& source_moments,
-    const RealSphericalHarmonics& spherical_harmonics, const int group,
-    const size_t n);
+void ConstructScatterSource(mfem::Vector scatter_source,
+                            const mfem::BlockVector& source_moments,
+                            const RealSphericalHarmonics& spherical_harmonics,
+                            const int group, const size_t n);
 
 /**
  * @brief Constructs the isotropic fission source for an energy group on the
