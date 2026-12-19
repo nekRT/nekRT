@@ -96,7 +96,7 @@ int main(int argc, char** argv) {
     n_source_moments *= n_source_moments;
     Array<int> source_offsets(n_groups * n_source_moments + 1);
     for (auto i = 0; i < source_offsets.Size(); i++) {
-      source_offsets[i] = i * se_space.fe_space().GetVSize();
+      source_offsets[i] = i * se_space.l2_space().GetVSize();
     }
     BlockVector old_source_moments(source_offsets);
     BlockVector new_source_moments(source_offsets);
@@ -108,7 +108,7 @@ int main(int argc, char** argv) {
     Array<int> angular_flux_offsets(
         n_groups * input_params.solver_params.gmres_angular_flux_degree + 1);
     for (auto i = 0; i < angular_flux_offsets.Size(); i++)
-      angular_flux_offsets[i] = i * se_space.fe_space().GetVSize();
+      angular_flux_offsets[i] = i * se_space.h1_space().GetVSize();
 
     BlockVector old_angular_flux_moments(angular_flux_offsets);
     BlockVector outer_angular_flux_moments(angular_flux_offsets);
@@ -117,7 +117,7 @@ int main(int argc, char** argv) {
     // initialize zeroth flux moments to 1.0 for k-eigenvalue simulations
     if (input_params.problem_params.run_mode == nekrt::RunMode::KEigenvalue) {
       for (auto g = 0; g < n_groups; g++)
-        new_angular_flux_moments[g * n_groups] = 1.0;
+        new_angular_flux_moments.GetBlock(g * n_groups) = 1.0;
     }
 
     nekrt::SimulationMonitor simulation_monitor;
@@ -128,7 +128,7 @@ int main(int argc, char** argv) {
         input_params.solver_params.source_iter_params.tolerance;
 
     while (simulation_monitor.fission_source_error > source_iter_tol) {
-      outer_angular_flux_moments.Swap(new_angular_flux_moments);
+      outer_angular_flux_moments = new_angular_flux_moments;
 
       while (simulation_monitor.scatter_source_error > source_iter_tol) {
         old_source_moments.Swap(new_source_moments);
@@ -152,7 +152,7 @@ int main(int argc, char** argv) {
             PWConstCoefficient Sigma_t(nekrt::GetTotalXSFromRegions(
                 element_regions, regions, material_bank.materials(), g));
 
-            BilinearForm A(&se_space.fe_space());
+            BilinearForm A(&se_space.h1_space());
             A.AddDomainIntegrator(
                 new MassIntegrator(Sigma_t, &se_space.volume_rule()));
             A.AddDomainIntegrator(
@@ -161,7 +161,7 @@ int main(int argc, char** argv) {
             A.Finalize(0);
 
             // GridFunctionCoefficient source_grid_function(&source);
-            LinearForm rhs(&se_space.fe_space());
+            LinearForm rhs(&se_space.h1_space());
             // rhs.AddDomainIntegrator(new DomainLFIntegrator(
             //     source_grid_function, &se_space.volume_rule()));
             rhs.Assemble();
