@@ -16,6 +16,7 @@
 #include "materials/material_bank.h"
 #include "math/legendre_polynomials.h"
 #include "math/real_spherical_harmonics.h"
+#include "physics.h"
 #include "quadrature/quadrature.h"
 #include "regions/region.h"
 #include "simulation/simulation_monitor.h"
@@ -102,11 +103,12 @@ int main(int argc, char** argv) {
     BlockVector new_source_moments(source_offsets);
 
     // Create angular flux moments
+    const int flux_moments_per_group =
+        input_params.solver_params.gmres_angular_flux_degree + 1;
     int n_flux_moments =
         input_params.solver_params.gmres_angular_flux_degree + 1;
     n_flux_moments *= n_flux_moments;
-    Array<int> angular_flux_offsets(
-        n_groups * input_params.solver_params.gmres_angular_flux_degree + 1);
+    Array<int> angular_flux_offsets(n_groups * flux_moments_per_group);
     for (auto i = 0; i < angular_flux_offsets.Size(); i++)
       angular_flux_offsets[i] = i * se_space.h1_space().GetVSize();
 
@@ -119,6 +121,29 @@ int main(int argc, char** argv) {
       for (auto g = 0; g < n_groups; g++)
         new_angular_flux_moments.GetBlock(g * n_groups) = 1.0;
     }
+
+    // preallocate solution, source vectors
+    mfem::Vector total_source(se_space.l2_space().GetVSize());
+    mfem::Vector fission_source(se_space.l2_space().GetVSize());
+    mfem::Vector ind_source(se_space.l2_space().GetVSize());
+    mfem::Vector scatter_source(se_space.l2_space().GetVSize());
+
+    mfem::Vector psi(se_space.l2_space().GetVSize());
+    mfem::Vector phi00(se_space.l2_space().GetVSize());
+
+    total_source = 0.0;
+    fission_source = 0.0;
+    ind_source = 0.0;
+    scatter_source = 0.0;
+    psi = 0.0;
+    phi00 = 0.0;
+
+    // get boundary dofs
+    Array<int> boundary_dofs;
+    se_space.h1_space().GetBoundaryTrueDofs(boundary_dofs);
+
+    // preallocate GMRES solver
+    mfem::GMRESSolver gmres;
 
     nekrt::SimulationMonitor simulation_monitor;
 
@@ -138,10 +163,16 @@ int main(int argc, char** argv) {
         new_angular_flux_moments = 0.0;
 
         for (auto g = 0; g < n_groups; g++) {
+          nekrt::ConstructFissionSource(
+              old_angular_flux_moments, *se_space.element_restriction(), g,
+              simulation_monitor.k_eff, flux_moments_per_group,
+              element_materials, material_bank, phi00, fission_source);
           for (auto n = 0; n < angular_quad_set.n_nodes; n++) {
             fmt::print("n = {}\n", n);
 
-            // construct scattering, fission, and external source vectors
+            nekrt::ConstructScatterSource(
+                scatter_source, old_source_moments, spherical_harmonics, g, n,
+                material_bank.scatter_source_degree());
 
             double quadrature_weight = angular_quad_set.weights[n];
             mfem::Vector ordinate_cartesian = nekrt::PolarToRectangular(
@@ -168,21 +199,18 @@ int main(int argc, char** argv) {
 
             // TO-DO: psi should be initialized using the angular flux spherical
             // harmonic expansion
-            GridFunction psi(&se_space.fe_space());
             psi = 0.0;
 
-            Array<int> boundary_dofs;
-            se_space.fe_space().GetBoundaryTrueDofs(boundary_dofs);
-
-            mfem::GMRESSolver gmres;
             gmres.SetOperator(A);
             gmres.Mult(rhs, psi);
 
-            // update angular flux moments
-
-            // update source -- this is a running sum through the iterations
-            // we never store the angular flux unless it is specifically desired
-            // for the output
+            nekrt::UpdateFluxMoments(new_angular_flux_moments, n, g,
+                                     spherical_harmonics, angular_quad_set, psi,
+                                     n_flux_moments - 1);
+            nekrt::UpdateScatterMoments(
+                new_source_moments, n, g, spherical_harmonics, angular_quad_set,
+                psi, material_bank.scatter_source_degree(), element_materials,
+                material_bank);
           }
         }
       }
