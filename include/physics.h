@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "materials/material.h"
+#include "materials/material_bank.h"
 #include "math/real_spherical_harmonics.h"
 
 namespace nekrt {
@@ -53,7 +54,7 @@ void ConstructScatterSource(mfem::Vector& scatter_source,
  * @param k_eff Current k-effective value in simulation
  * @param n_flux_moments Number of flux moments per group, (L_phi + 1)^2
  * @param element_materials Material index of each element
- * @param materials Materials in simulation
+ * @param material_bank Material bank for simulation
  * @param phi00_e Workspace of the L2 size, overwritten
  * @param fission_source L2-sized source vector to overwrite
  */
@@ -62,7 +63,7 @@ void ConstructFissionSource(const mfem::BlockVector& flux_moments,
                             const int group, const double k_eff,
                             const int n_flux_moments,
                             const mfem::Array<int>& element_materials,
-                            const std::vector<Material>& materials,
+                            const MaterialBank& material_bank,
                             mfem::Vector& phi00_e,
                             mfem::Vector& fission_source);
 
@@ -103,14 +104,14 @@ void UpdateFluxMoments(mfem::BlockVector& flux_moments, const int n,
  * element-local (L2) nodes
  * @param degree Scattering source expansion degree, \f$L_q\f$
  * @param element_materials Material index of each element
- * @param materials Materials in simulation
+ * @param material_bank Material bank for simulation
  */
 void UpdateScatterMoments(mfem::BlockVector& scatter_moments, const int n,
                           const int group, const RealSphericalHarmonics& rsh,
                           const QuadSet2D& spherical_quad_set,
                           const mfem::Vector& angular_flux_e, const int degree,
                           const mfem::Array<int>& element_materials,
-                          const std::vector<Material>& materials);
+                          const MaterialBank& material_bank);
 }  // namespace nekrt
 
 #endif  // NEKRT_PHYSICS_H_

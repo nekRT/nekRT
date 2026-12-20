@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "materials/material.h"
+#include "materials/material_bank.h"
 #include "math/real_spherical_harmonics.h"
 #include "quadrature/quadrature.h"
 
@@ -34,10 +35,10 @@ void ConstructFissionSource(const mfem::BlockVector& flux_moments,
                             const int group, const double k_eff,
                             const int n_flux_moments,
                             const mfem::Array<int>& element_materials,
-                            const std::vector<Material>& materials,
+                            const MaterialBank& material_bank,
                             mfem::Vector& phi00_e,
                             mfem::Vector& fission_source) {
-  const int n_groups = static_cast<int>(materials[0].chis.size());
+  const int n_groups = material_bank.n_groups();
   const int n_elements = element_materials.Size();
   const int nodes_per_element = fission_source.Size() / n_elements;
   const double front_coeff = 1.0 / (std::sqrt(4.0 * M_PI) * k_eff);
@@ -49,7 +50,7 @@ void ConstructFissionSource(const mfem::BlockVector& flux_moments,
     element_restriction.Mult(flux_moments.GetBlock(g_prime * n_flux_moments),
                              phi00_e);
     for (int e = 0; e < n_elements; e++) {
-      const Material& material = materials[element_materials[e]];
+      const Material& material = material_bank.GetByID(element_materials[e]);
       const double coeff = front_coeff * GetChi(group, material) *
                            GetNuSigmaF(g_prime, material);
       for (int j = 0; j < nodes_per_element; j++) {
@@ -81,8 +82,8 @@ void UpdateScatterMoments(mfem::BlockVector& scatter_moments, const int n,
                           const QuadSet2D& spherical_quad_set,
                           const mfem::Vector& angular_flux_e, const int degree,
                           const mfem::Array<int>& element_materials,
-                          const std::vector<Material>& materials) {
-  const int n_groups = static_cast<int>(materials[0].total_xs.size());
+                          const MaterialBank& material_bank) {
+  const int n_groups = static_cast<int>(material_bank.n_groups());
   const int n_moments = (degree + 1) * (degree + 1);
   const int n_elements = element_materials.Size();
   const int nodes_per_element = angular_flux_e.Size() / n_elements;
@@ -96,7 +97,8 @@ void UpdateScatterMoments(mfem::BlockVector& scatter_moments, const int n,
         mfem::Vector& moments =
             scatter_moments.GetBlock(g_prime * n_moments + lm);
         for (auto e = 0; e < n_elements; e++) {
-          const Material& material = materials[element_materials[e]];
+          const Material& material =
+              material_bank.GetByID(element_materials[e]);
           // Sigma_{s,l} is zero past the material's stored Legendre moments.
           if (l >= material.n_legendre_moments) continue;
           // scattering from the swept group into g'.
