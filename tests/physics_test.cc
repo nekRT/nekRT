@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "materials/material.h"
+#include "materials/material_bank.h"
 #include "math/legendre_polynomials.h"
 #include "math/real_spherical_harmonics.h"
 #include "quadrature/gauss_legendre.h"
@@ -68,23 +69,23 @@ mfem::Vector ExpansionCoefficients(const int n_moments) {
 // Two materials with different cross sections in every slot. Material 0 has
 // Legendre moments l = 0, 1; material 1 has only l = 0. Scattering is
 // asymmetric (0 -> 1 != 1 -> 0) so that from/to mix-ups show up.
-std::vector<Material> MakeMaterials() {
-  Material a;
+std::vector<MaterialParams> MakeMaterialParams() {
+  MaterialParams a;
+  a.name = "a";
   a.total_xs = {1.0, 2.0};
   a.nu = {2.5, 2.4};
   a.fission_xs = {0.008, 0.125};
   a.chis = {0.9, 0.1};
-  a.n_legendre_moments = 2;
   // [l][from][to]
   a.scatter_moments = {0.5, 0.1,  0.05, 0.8,   // l = 0
                        0.2, 0.04, 0.01, 0.3};  // l = 1
 
-  Material b;
+  MaterialParams b;
+  b.name = "b";
   b.total_xs = {1.5, 2.5};
   b.nu = {2.6, 2.45};
   b.fission_xs = {0.02, 0.25};
   b.chis = {0.7, 0.3};
-  b.n_legendre_moments = 1;
   b.scatter_moments = {0.6, 0.2, 0.03, 0.9};  // l = 0
 
   return {a, b};
@@ -254,7 +255,7 @@ TEST(UpdateScatterMoments, RecoversMomentsTimesElementCrossSections) {
   QuadSet2D quad_set = MakeQuadSet();
   RealSphericalHarmonics harmonics(quad_set, kScatterDegree);
   const int n_q_moments = NumMoments(kScatterDegree);
-  const std::vector<Material> materials = MakeMaterials();
+  const MaterialBank material_bank(MakeMaterialParams());
   const mfem::Array<int> element_materials{0, 1};
   const mfem::Vector c = ExpansionCoefficients(n_q_moments);
 
@@ -264,7 +265,7 @@ TEST(UpdateScatterMoments, RecoversMomentsTimesElementCrossSections) {
       const mfem::Vector psi_e =
           ElementFlux(harmonics.DirectSphericalHarmonicTransform(c, n));
       UpdateScatterMoments(q_new, n, from, harmonics, quad_set, psi_e,
-                           kScatterDegree, element_materials, materials);
+                           kScatterDegree, element_materials, material_bank);
     }
 
     for (int to = 0; to < kNumGroups; to++) {
@@ -272,7 +273,8 @@ TEST(UpdateScatterMoments, RecoversMomentsTimesElementCrossSections) {
         const mfem::Vector& block = q_new.GetBlock(to * n_q_moments + lm);
         for (int e = 0; e < kNumElements; e++) {
           const double xs =
-              ScatterXS(materials[element_materials[e]], Degree(lm), from, to);
+              ScatterXS(material_bank.GetByID(element_materials[e]), Degree(lm),
+                        from, to);
           for (int j = 0; j < kNodesPerElement; j++) {
             EXPECT_NEAR(block[e * kNodesPerElement + j],
                         xs * (e + 1) * (j + 1) * c[lm], kTolerance)
@@ -289,7 +291,7 @@ TEST(UpdateScatterMoments, AddsToExistingMoments) {
   QuadSet2D quad_set = MakeQuadSet();
   RealSphericalHarmonics harmonics(quad_set, kScatterDegree);
   const int n_q_moments = NumMoments(kScatterDegree);
-  const std::vector<Material> materials = MakeMaterials();
+  const MaterialBank material_bank(MakeMaterialParams());
   const mfem::Array<int> element_materials{0, 1};
   mfem::BlockVector q_new = MakeMoments(n_q_moments, kNumElementDofs);
   q_new = 1.0;
@@ -299,14 +301,14 @@ TEST(UpdateScatterMoments, AddsToExistingMoments) {
   const int from = 1;
   const mfem::Vector psi_e = ElementFlux(1.0);
   UpdateScatterMoments(q_new, n, from, harmonics, quad_set, psi_e,
-                       kScatterDegree, element_materials, materials);
+                       kScatterDegree, element_materials, material_bank);
 
   for (int to = 0; to < kNumGroups; to++) {
     for (int lm = 0; lm < n_q_moments; lm++) {
       const mfem::Vector& block = q_new.GetBlock(to * n_q_moments + lm);
       for (int e = 0; e < kNumElements; e++) {
-        const double xs =
-            ScatterXS(materials[element_materials[e]], Degree(lm), from, to);
+        const double xs = ScatterXS(material_bank.GetByID(element_materials[e]),
+                                    Degree(lm), from, to);
         for (int j = 0; j < kNodesPerElement; j++) {
           const int i = e * kNodesPerElement + j;
           EXPECT_NEAR(block[i],
@@ -328,7 +330,7 @@ TEST(UpdateScatterMoments, RoundTripMatchesLegendreScatteringSource) {
   const int degree = 2;
   RealSphericalHarmonics harmonics(quad_set, degree);
   const int n_q_moments = NumMoments(degree);
-  const std::vector<Material> materials = MakeMaterials();
+  const MaterialBank material_bank(MakeMaterialParams());
   const mfem::Array<int> element_materials{0, 1};
   const int n_nodes = static_cast<int>(quad_set.n_nodes);
 
@@ -349,7 +351,7 @@ TEST(UpdateScatterMoments, RoundTripMatchesLegendreScatteringSource) {
     for (int n = 0; n < n_nodes; n++) {
       UpdateScatterMoments(q_new, n, g, harmonics, quad_set,
                            ElementFlux(psi_value(g, n)), degree,
-                           element_materials, materials);
+                           element_materials, material_bank);
     }
   }
 
@@ -358,7 +360,7 @@ TEST(UpdateScatterMoments, RoundTripMatchesLegendreScatteringSource) {
     for (int n = 0; n < n_nodes; n += 3) {
       ConstructScatterSource(q_n, q_new, harmonics, to, n, degree);
       for (int e = 0; e < kNumElements; e++) {
-        const Material& material = materials[element_materials[e]];
+        const Material& material = material_bank.GetByID(element_materials[e]);
         // Eq. 2.7: sum_g' sum_l sum_n' w_n' (2l+1)/(4 pi) P_l(Omega_n' .
         // Omega_n) Sigma_{s,l}^{g' -> g} psi_n'^g'
         double expected = 0.0;
@@ -403,7 +405,7 @@ TEST(ConstructFissionSource, UsesEachElementsMaterialAndOnlyPhi00) {
   const int l2_size = space.l2_space().GetVSize();
   const int nodes_per_element = l2_size / mesh.GetNE();
 
-  const std::vector<Material> materials = MakeMaterials();
+  const MaterialBank material_bank(MakeMaterialParams());
   const mfem::Array<int> element_materials{0, 1};
   const int n_phi_moments = NumMoments(1);
   const double k_eff = 1.25;
@@ -426,10 +428,11 @@ TEST(ConstructFissionSource, UsesEachElementsMaterialAndOnlyPhi00) {
   for (int g = 0; g < kNumGroups; g++) {
     q_fission = 99.0;
     ConstructFissionSource(phi_outer, restriction, g, k_eff, n_phi_moments,
-                           element_materials, materials, workspace, q_fission);
+                           element_materials, material_bank, workspace,
+                           q_fission);
     ASSERT_EQ(q_fission.Size(), l2_size);
     for (int e = 0; e < mesh.GetNE(); e++) {
-      const Material& material = materials[element_materials[e]];
+      const Material& material = material_bank.GetByID(element_materials[e]);
       for (int j = 0; j < nodes_per_element; j++) {
         const int i = e * nodes_per_element + j;
         double expected = 0.0;
