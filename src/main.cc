@@ -2,19 +2,20 @@
 // Copyright (c) 2026, nekRT
 
 #include <fmt/core.h>
+#include <fmt/format.h>
 
+#include <cmath>
 #include <filesystem>
 #include <iostream>
+#include <limits>
 #include <memory>
 #include <mfem.hpp>
 #include <string>
-#include <unordered_map>
 #include <vector>
 
 #include "bcs/boundary.h"
 #include "materials/material.h"
 #include "materials/material_bank.h"
-#include "math/legendre_polynomials.h"
 #include "math/real_spherical_harmonics.h"
 #include "physics.h"
 #include "quadrature/quadrature.h"
@@ -22,6 +23,7 @@
 #include "simulation/simulation_monitor.h"
 #include "sources/source.h"
 #include "spatial/spectral_element_space.h"
+#include "utils/constants.h"
 #include "utils/enums.h"
 #include "utils/errors.h"
 #include "utils/input_parameters.h"
@@ -69,6 +71,8 @@ int main(int argc, char** argv) {
         nekrt::CreateNameIndexMap(input_params.regions), mesh);
     const Array<int> element_materials =
         nekrt::CreateElementMaterials(element_regions, regions);
+    const Array<int> element_ind_sources =
+        nekrt::CreateElementSources(element_regions, regions);
     const Array<int> element_boundaries = nekrt::CreateElementBoundaries(
         nekrt::CreateNameIndexMap(input_params.boundaries), mesh);
 
@@ -108,7 +112,7 @@ int main(int argc, char** argv) {
     int n_flux_moments =
         input_params.solver_params.gmres_angular_flux_degree + 1;
     n_flux_moments *= n_flux_moments;
-    Array<int> angular_flux_offsets(n_groups * flux_moments_per_group);
+    Array<int> angular_flux_offsets(n_groups * flux_moments_per_group + 1);
     for (auto i = 0; i < angular_flux_offsets.Size(); i++)
       angular_flux_offsets[i] = i * se_space.h1_space().GetVSize();
 
@@ -119,8 +123,17 @@ int main(int argc, char** argv) {
     // initialize zeroth flux moments to 1.0 for k-eigenvalue simulations
     if (input_params.problem_params.run_mode == nekrt::RunMode::KEigenvalue) {
       for (auto g = 0; g < n_groups; g++)
-        new_angular_flux_moments.GetBlock(g * n_groups) = 1.0;
+        new_angular_flux_moments.GetBlock(g * n_flux_moments) = 1.0;
     }
+
+    // precompute independent sources
+    mfem::Array<int> ind_source_offsets(n_groups + 1);
+    for (auto i = 0; i < n_groups + 1; i++) {
+      ind_source_offsets[i] = i * se_space.l2_space().GetVSize();
+    }
+    mfem::BlockVector ind_sources(ind_source_offsets);
+    nekrt::ConstructIndependentSource(n_groups, element_ind_sources,
+                                      independent_sources, ind_sources);
 
     // preallocate solution, source vectors
     mfem::Vector total_source(se_space.l2_space().GetVSize());
@@ -128,7 +141,9 @@ int main(int argc, char** argv) {
     mfem::Vector ind_source(se_space.l2_space().GetVSize());
     mfem::Vector scatter_source(se_space.l2_space().GetVSize());
 
-    mfem::Vector psi(se_space.l2_space().GetVSize());
+    mfem::Vector psi(
+        se_space.h1_space().GetVSize());  // H1 (continuous) flux vector
+    mfem::Vector psi_e(se_space.l2_space().GetVSize());  // L2-space flux vector
     mfem::Vector phi00(se_space.l2_space().GetVSize());
 
     total_source = 0.0;
@@ -138,46 +153,87 @@ int main(int argc, char** argv) {
     psi = 0.0;
     phi00 = 0.0;
 
-    // get boundary dofs
-    Array<int> boundary_dofs;
-    se_space.h1_space().GetBoundaryTrueDofs(boundary_dofs);
+    // Associate the total source vector with the finite element space
+    GridFunction total_source_gf(&se_space.l2_space(), total_source.GetData());
+    GridFunctionCoefficient total_source_coeff(&total_source_gf);
+
+    // Only vacuum boundaries are supported. Their inflow is zero, so they only
+    // add the outflow term to the transport operator.
+    for (const nekrt::Boundary& boundary : boundaries) {
+      nekrt::NekRTError(boundary.type == nekrt::BoundaryType::Reflective,
+                        "Reflective boundaries are not supported yet.");
+    }
+    Array<int> vacuum_bdr = nekrt::CreateBoundaryMarker(
+        mesh, element_boundaries, boundaries, nekrt::BoundaryType::Vacuum);
+
+    // The angular flux is not stored, so only the scalar flux can be exported.
+    for (const nekrt::ExportValues value :
+         input_params.output_params.export_values) {
+      nekrt::NekRTError(
+          value == nekrt::ExportValues::AngularFlux,
+          "angular_flux export is not supported; use scalar_flux.");
+    }
 
     // preallocate GMRES solver
     mfem::GMRESSolver gmres;
+    gmres.SetRelTol(1e-12);
+    gmres.SetMaxIter(1000);
+    gmres.SetKDim(50);
 
     nekrt::SimulationMonitor simulation_monitor;
 
     // Begin source iterations
 
+    nekrt::NekRTError(
+        input_params.problem_params.run_mode == nekrt::RunMode::KEigenvalue,
+        "k-eigenvalue runs are not supported yet.");
+
     const double source_iter_tol =
         input_params.solver_params.source_iter_params.tolerance;
+    const unsigned int max_iterations =
+        input_params.solver_params.source_iter_params.max_iterations;
 
     while (simulation_monitor.fission_source_error > source_iter_tol) {
       outer_angular_flux_moments = new_angular_flux_moments;
+      simulation_monitor.scatter_source_error =
+          std::numeric_limits<double>::infinity();
+      unsigned int iteration = 0;
 
       while (simulation_monitor.scatter_source_error > source_iter_tol) {
-        old_source_moments.Swap(new_source_moments);
-        old_angular_flux_moments.Swap(new_angular_flux_moments);
+        // Copy, not Swap: BlockVector does not override Vector::Swap, so a
+        // swap leaves each vector's GetBlock() views on the other's data.
+        old_source_moments = new_source_moments;
+        old_angular_flux_moments = new_angular_flux_moments;
 
         new_source_moments = 0.0;
         new_angular_flux_moments = 0.0;
 
         for (auto g = 0; g < n_groups; g++) {
+          ind_source = ind_sources.GetBlock(g);
           nekrt::ConstructFissionSource(
               old_angular_flux_moments, *se_space.element_restriction(), g,
               simulation_monitor.k_eff, flux_moments_per_group,
               element_materials, material_bank, phi00, fission_source);
           for (auto n = 0; n < angular_quad_set.n_nodes; n++) {
-            fmt::print("n = {}\n", n);
-
             nekrt::ConstructScatterSource(
                 scatter_source, old_source_moments, spherical_harmonics, g, n,
                 material_bank.scatter_source_degree());
 
-            double quadrature_weight = angular_quad_set.weights[n];
-            mfem::Vector ordinate_cartesian = nekrt::PolarToRectangular(
-                angular_quad_set.first_axis_nodes[n],
-                std::acos(angular_quad_set.second_axis_nodes[n]));
+            total_source = 0.0;
+            total_source.Add(1.0, scatter_source);
+            total_source.Add(1.0, fission_source);
+            total_source.Add(1.0, ind_source);
+
+            const double azim_angle =
+                angular_quad_set
+                    .first_axis_nodes[n %
+                                      angular_quad_set.first_axis_nodes.Size()];
+            const double polar_cosine =
+                angular_quad_set.second_axis_nodes
+                    [n / angular_quad_set.first_axis_nodes.Size()];
+            mfem::Vector ordinate_cartesian =
+                nekrt::PolarToRectangular(azim_angle, std::acos(polar_cosine));
+            ordinate_cartesian.SetSize(mesh.Dimension());
             VectorConstantCoefficient ordinate(ordinate_cartesian);
 
             PWConstCoefficient Sigma_t(nekrt::GetTotalXSFromRegions(
@@ -188,33 +244,86 @@ int main(int argc, char** argv) {
                 new MassIntegrator(Sigma_t, &se_space.volume_rule()));
             A.AddDomainIntegrator(
                 new ConservativeConvectionIntegrator(ordinate, 1.0));
+            // On a boundary face this adds max(Omega . n, 0) psi v: the outflow
+            // term of the weak form. Vacuum inflow is zero.
+            A.AddBdrFaceIntegrator(new DGTraceIntegrator(ordinate, 1.0, 0.5),
+                                   vacuum_bdr);
             A.Assemble(0);
             A.Finalize(0);
 
-            // GridFunctionCoefficient source_grid_function(&source);
             LinearForm rhs(&se_space.h1_space());
-            // rhs.AddDomainIntegrator(new DomainLFIntegrator(
-            //     source_grid_function, &se_space.volume_rule()));
+            rhs.AddDomainIntegrator(new DomainLFIntegrator(
+                total_source_coeff, &se_space.volume_rule()));
             rhs.Assemble();
 
             // TO-DO: psi should be initialized using the angular flux spherical
             // harmonic expansion
             psi = 0.0;
 
-            gmres.SetOperator(A);
+            gmres.SetOperator(A.SpMat());
             gmres.Mult(rhs, psi);
+            nekrt::NekRTError(!gmres.GetConverged(), "GMRES did not converge.");
 
             nekrt::UpdateFluxMoments(new_angular_flux_moments, n, g,
                                      spherical_harmonics, angular_quad_set, psi,
                                      n_flux_moments - 1);
+            se_space.element_restriction()->Mult(psi, psi_e);
             nekrt::UpdateScatterMoments(
                 new_source_moments, n, g, spherical_harmonics, angular_quad_set,
-                psi, material_bank.scatter_source_degree(), element_materials,
+                psi_e, material_bank.scatter_source_degree(), element_materials,
                 material_bank);
           }
         }
+        iteration++;
+        const double q_change =
+            new_source_moments.DistanceTo(old_source_moments);
+        const double q_norm = new_source_moments.Norml2();
+        // No scattering anywhere means q is zero and already converged.
+        simulation_monitor.scatter_source_error =
+            q_norm > 0.0 ? q_change / q_norm : 0.0;
+        nekrt::PrintSourceIterationRow(nekrt::ScatterIterationRow{
+            iteration, q_change, simulation_monitor.scatter_source_error});
+        nekrt::NekRTError(
+            iteration >= max_iterations &&
+                simulation_monitor.scatter_source_error > source_iter_tol,
+            "Source iterations did not converge in max_iterations.");
       }
+
+      // The fission source uses the outer flux, so the outer iterations have
+      // converged once the flux stops changing between them.
+      const double phi_norm = new_angular_flux_moments.Norml2();
+      simulation_monitor.fission_source_error =
+          phi_norm > 0.0 ? new_angular_flux_moments.DistanceTo(
+                               outer_angular_flux_moments) /
+                               phi_norm
+                         : 0.0;
     }
+
+    // Write the scalar flux of each group, phi^g = sqrt(4 pi) phi^g_00.
+    ParaViewDataCollection paraview(input_params.problem_params.name, &mesh);
+    paraview.SetPrefixPath(
+        (std::filesystem::path(input_filename).parent_path() / "output")
+            .string());
+    paraview.SetLevelsOfDetail(input_params.spatial_params.order);
+    paraview.SetHighOrderOutput(true);
+    paraview.SetDataFormat(VTKFormat::BINARY);
+
+    // The grid functions must outlive Save().
+    std::vector<std::unique_ptr<GridFunction>> scalar_flux;
+    for (auto g = 0; g < n_groups; g++) {
+      Vector& phi00_g = new_angular_flux_moments.GetBlock(g * n_flux_moments);
+      // Scaled in place: the moments are not used again.
+      phi00_g *= std::sqrt(nekrt::kFourPi);
+      scalar_flux.push_back(std::make_unique<GridFunction>(&se_space.h1_space(),
+                                                           phi00_g.GetData()));
+      paraview.RegisterField(fmt::format("scalar_flux_g{}", g),
+                             scalar_flux.back().get());
+    }
+    paraview.SetCycle(0);
+    paraview.SetTime(0.0);
+    paraview.Save();
+    nekrt::NekRTError(paraview.Error() != DataCollection::NO_ERROR,
+                      "Failed to write VTU output.");
 
   } catch (const nekrt::Error& e) {
     std::cerr << "Error: " << e.what() << '\n';

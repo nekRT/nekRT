@@ -392,8 +392,8 @@ TEST(InputParameters, ReadsLathropExample) {
   EXPECT_EQ(input.solver_params.gmres_angular_flux_degree, 1);
   ASSERT_EQ(input.sources.size(), 1u);
   ASSERT_EQ(input.sources[0].strengths.size(), 1u);
-  EXPECT_DOUBLE_EQ(input.sources[0].strengths[0],
-                   1.0 / (4.0 * std::numbers::pi));
+  // Source strengths are totals over all angles (n/cm^3/s).
+  EXPECT_DOUBLE_EQ(input.sources[0].strengths[0], 1.0);
   EXPECT_EQ(input.angular_params.polar_quad_set.n_points, 4u);
   EXPECT_EQ(input.angular_params.azimuthal_quad_set.n_points, 4u);
   EXPECT_EQ(input.spatial_params.order, 2u);
