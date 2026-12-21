@@ -10,6 +10,7 @@
 #include "materials/material.h"
 #include "materials/material_bank.h"
 #include "math/real_spherical_harmonics.h"
+#include "sources/source.h"
 
 namespace nekrt {
 
@@ -66,6 +67,21 @@ void ConstructFissionSource(const mfem::BlockVector& flux_moments,
                             const MaterialBank& material_bank,
                             mfem::Vector& phi00_e,
                             mfem::Vector& fission_source);
+
+/**
+ * @brief Construct the block vector of independent sources for each element.
+ *
+ * @param n_groups Number of energy grouops
+ * @param element_ind_sources Array of independent source indices for each
+ element
+ * @param ind_sources Vector of sources in simulation
+ * @param ind_source_vector Block vector to be modified
+ * @todo Parameter name choices are muddy. These should be cleaned up.
+ */
+void ConstructIndependentSource(const int n_groups,
+                                const mfem::Array<int>& element_ind_sources,
+                                const std::vector<Source>& ind_sources,
+                                mfem::BlockVector& ind_source_vector);
 
 /**
  * @brief Adds the contribution of ordinate n to the flux moments of a group

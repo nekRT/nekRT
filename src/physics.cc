@@ -12,6 +12,9 @@
 #include "materials/material_bank.h"
 #include "math/real_spherical_harmonics.h"
 #include "quadrature/quadrature.h"
+#include "utils/constants.h"
+#include "utils/enums.h"
+#include "utils/errors.h"
 
 namespace nekrt {
 void ConstructScatterSource(mfem::Vector& scatter_source,
@@ -57,6 +60,23 @@ void ConstructFissionSource(const mfem::BlockVector& flux_moments,
         const int i = e * nodes_per_element + j;
         fission_source[i] += coeff * phi00_e[i];
       }
+    }
+  }
+}
+
+void ConstructIndependentSource(const int n_groups,
+                                const mfem::Array<int>& element_ind_sources,
+                                const std::vector<Source>& ind_sources,
+                                mfem::BlockVector& ind_source_vector) {
+  for (auto g = 0; g < n_groups; g++) {
+    auto& group_sources = ind_source_vector.GetBlock(g);
+    group_sources = 0.0;
+    for (auto e = 0; e < element_ind_sources.Size(); e++) {
+      const Source& source = ind_sources[e];
+      NEKRT_ASSERT(source.type == SourceType::Volumetric,
+                   "Only isotropic volumetric sources are supported in "
+                   "ConstructIntependentSource.");
+      group_sources[e] = source.strengths[g] * kOneOnFourPi;
     }
   }
 }
