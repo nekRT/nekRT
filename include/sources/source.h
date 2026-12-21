@@ -6,6 +6,7 @@
 
 #include <vector>
 
+#include "regions/region.h"
 #include "utils/enums.h"
 #include "utils/input_parameters.h"
 
@@ -33,6 +34,17 @@ struct Source {
  */
 std::vector<Source> BuildSources(
     const std::vector<SourceParams>& source_params);
+
+/**
+ * @brief Create an array of indices where for the independent source ID within
+ * an element
+ *
+ * @param element_regions Array of regions for each element
+ * @param regions Regions in simulation
+ * @return mfem::Array<int>
+ */
+mfem::Array<int> CreateElementSources(const mfem::Array<int>& element_regions,
+                                      const std::vector<Region>& regions);
 
 }  // namespace nekrt
 
