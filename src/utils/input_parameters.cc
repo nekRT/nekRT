@@ -71,7 +71,7 @@ constexpr std::array kBoundaryTypes = {
     Entry<BoundaryType>{"reflective", BoundaryType::Reflective}};
 
 constexpr std::array kOutputFormats = {
-    Entry<OutputFormat>{"vtkhdf", OutputFormat::VTKHDF}};
+    Entry<OutputFormat>{"vtu", OutputFormat::VTU}};
 
 constexpr std::array kExportValues = {
     Entry<ExportValues>{"scalar_flux", ExportValues::ScalarFlux},

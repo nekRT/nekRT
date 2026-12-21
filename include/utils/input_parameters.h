@@ -174,7 +174,7 @@ struct SolverParams {
  */
 struct OutputParams {
   /// @brief Output format
-  OutputFormat output_format = OutputFormat::VTKHDF;
+  OutputFormat output_format = OutputFormat::VTU;
 
   /// @brief Values to be exported at the end of the simulation
   std::vector<ExportValues> export_values;

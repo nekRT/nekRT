@@ -15,7 +15,7 @@ enum class RunMode { FixedSource, KEigenvalue };
  * @brief Available output file formats.
  *
  */
-enum class OutputFormat { VTKHDF };
+enum class OutputFormat { VTU };
 
 /**
  * @brief Available values to be exported from the simulation.

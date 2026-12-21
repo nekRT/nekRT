@@ -65,7 +65,7 @@ solver:
     tolerance: 1.0e-6
     max_iterations: 50
 output:
-  format: vtkhdf
+  format: vtu
   export_values: [scalar_flux, angular_flux]
 )";
 
@@ -169,7 +169,7 @@ TEST(InputParameters, GmresAngularFluxDegreeZeroIsValid) {
 
 TEST(InputParameters, ReadsExportValuesInOrder) {
   const InputParameters input = ParseInputString(kValidYaml);
-  EXPECT_EQ(input.output_params.output_format, OutputFormat::VTKHDF);
+  EXPECT_EQ(input.output_params.output_format, OutputFormat::VTU);
   ASSERT_EQ(input.output_params.export_values.size(), 2u);
   EXPECT_EQ(input.output_params.export_values[0], ExportValues::ScalarFlux);
   EXPECT_EQ(input.output_params.export_values[1], ExportValues::AngularFlux);
