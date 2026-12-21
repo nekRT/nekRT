@@ -68,15 +68,24 @@ void ConstructIndependentSource(const int n_groups,
                                 const mfem::Array<int>& element_ind_sources,
                                 const std::vector<Source>& ind_sources,
                                 mfem::BlockVector& ind_source_vector) {
+  const auto n_elements = element_ind_sources.Size();
+  const auto nodes_per_element =
+      ind_source_vector.GetBlock(0).Size() / n_elements;
+
   for (auto g = 0; g < n_groups; g++) {
     auto& group_sources = ind_source_vector.GetBlock(g);
     group_sources = 0.0;
-    for (auto e = 0; e < element_ind_sources.Size(); e++) {
-      const Source& source = ind_sources[e];
+    for (auto e = 0; e < n_elements; e++) {
+      const auto id = element_ind_sources[e];
+      if (id < 0) continue;
+      const Source& source = ind_sources[id];
       NEKRT_ASSERT(source.type == SourceType::Volumetric,
                    "Only isotropic volumetric sources are supported in "
                    "ConstructIntependentSource.");
-      group_sources[e] = source.strengths[g] * kOneOnFourPi;
+      for (auto i = 0; i < nodes_per_element; i++) {
+        const auto j = e * nodes_per_element + i;
+        group_sources[j] = source.strengths[g] * kOneOnFourPi;
+      }
     }
   }
 }
