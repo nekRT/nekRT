@@ -66,25 +66,28 @@ inline double GetScatterMoment(const int moment_number,
 
 /**
  * @brief Get the value of \f$\nu\Sigma_f\f$ for group g. Note that the groups
- * use zero-based indexing!!!
+ * use zero-based indexing!!! Returns 0.0 if material is non-fissioning.
  *
  * @param group
  * @param material
  * @return double
  */
 inline double GetNuSigmaF(const int group, const Material& material) {
+  if (material.nu.empty()) return 0.0;
+  if (material.fission_xs.empty()) return 0.0;  // this is redundant...
   return material.nu.at(group) * material.fission_xs.at(group);
 }
 
 /**
  * @brief Get the value of \f$\chi\f$ for group g. Note that the groups
- * use zero-based indexing!!!
+ * use zero-based indexing!!! Returns 0.0 if material is non-fissioning.
  *
  * @param group
  * @param material
  * @return double
  */
 inline double GetChi(const int group, const Material& material) {
+  if (material.chis.empty()) return 0.0;
   return material.chis.at(group);
 }
 
