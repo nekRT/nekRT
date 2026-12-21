@@ -77,4 +77,26 @@ TEST(MaterialsMaterial, GetScatterMomentDistinguishesFromAndTo) {
   EXPECT_NEAR(GetScatterMoment(0, 1, 0, material, 2), 0.3, kExpNearTolerance);
 }
 
+// A material given without nu, fission_xs or chi (a moderator or reflector)
+// does not fission, so it must contribute zero to the fission source.
+TEST(MaterialsMaterial, NonFissileMaterialHasZeroNuSigmaFAndChi) {
+  Material material;
+  material.total_xs = {1.0, 2.0};
+  EXPECT_EQ(GetNuSigmaF(0, material), 0.0);
+  EXPECT_EQ(GetNuSigmaF(1, material), 0.0);
+  EXPECT_EQ(GetChi(0, material), 0.0);
+  EXPECT_EQ(GetChi(1, material), 0.0);
+}
+
+TEST(MaterialsMaterial, FissileMaterialMultipliesNuBySigmaF) {
+  Material material;
+  material.nu = {2.5, 2.4};
+  material.fission_xs = {0.1, 0.3};
+  material.chis = {0.0, 1.0};
+  EXPECT_NEAR(GetNuSigmaF(0, material), 0.25, kExpNearTolerance);
+  EXPECT_NEAR(GetNuSigmaF(1, material), 0.72, kExpNearTolerance);
+  EXPECT_EQ(GetChi(0, material), 0.0);
+  EXPECT_EQ(GetChi(1, material), 1.0);
+}
+
 }  // namespace nekrt

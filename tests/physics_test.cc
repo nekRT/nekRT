@@ -17,7 +17,9 @@
 #include "quadrature/gauss_legendre.h"
 #include "quadrature/quadrature.h"
 #include "quadrature/trapezoid.h"
+#include "sources/source.h"
 #include "spatial/spectral_element_space.h"
+#include "utils/enums.h"
 #include "utils/input_parameters.h"
 
 // Tests for the functions of Algorithm 1 in the thesis (Section 2.2):
@@ -441,6 +443,46 @@ TEST(ConstructFissionSource, UsesEachElementsMaterialAndOnlyPhi00) {
         }
         expected *= material.chis[g] / (Sqrt4Pi() * k_eff);
         EXPECT_NEAR(q_fission[i], expected, kTolerance)
+            << "g=" << g << " e=" << e << " j=" << j;
+      }
+    }
+  }
+}
+
+// Three elements of order 2 (9 nodes each). Element 0 is in a source-free
+// region, element 1 uses source 1 and element 2 uses source 0. Strengths are
+// totals over all angles (n/cm^3/s), so the isotropic angular source is
+// strength / 4 pi, at every node of the element.
+TEST(ConstructIndependentSource, FillsEveryNodeOfSourcedElements) {
+  mfem::Mesh mesh =
+      mfem::Mesh::MakeCartesian2D(3, 1, mfem::Element::QUADRILATERAL);
+  SpatialParams params;
+  params.order = 2;
+  SpectralElementSpace space(mesh, params);
+  const int l2_size = space.l2_space().GetVSize();
+  const int nodes_per_element = l2_size / mesh.GetNE();
+
+  const std::vector<Source> sources = {{SourceType::Volumetric, {4.0, 0.0}},
+                                       {SourceType::Volumetric, {1.0, 8.0}}};
+  const mfem::Array<int> element_sources{-1, 1, 0};
+
+  mfem::Array<int> offsets(kNumGroups + 1);
+  for (int i = 0; i <= kNumGroups; i++) offsets[i] = i * l2_size;
+  mfem::BlockVector q_independent(offsets);
+  q_independent = 99.0;
+
+  ConstructIndependentSource(kNumGroups, element_sources, sources,
+                             q_independent);
+
+  for (int g = 0; g < kNumGroups; g++) {
+    for (int e = 0; e < mesh.GetNE(); e++) {
+      const double expected =
+          element_sources[e] < 0
+              ? 0.0
+              : sources[element_sources[e]].strengths[g] / (4.0 * M_PI);
+      for (int j = 0; j < nodes_per_element; j++) {
+        EXPECT_NEAR(q_independent.GetBlock(g)[e * nodes_per_element + j],
+                    expected, kTolerance)
             << "g=" << g << " e=" << e << " j=" << j;
       }
     }
