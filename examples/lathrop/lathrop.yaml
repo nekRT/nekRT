@@ -28,7 +28,7 @@ materials:
 sources:
   - name: square_source
     type: volumetric
-    strength: [0.07957747154594767]
+    strength: [1.0]
 
 regions:
   - name: square_source_region
@@ -54,6 +54,6 @@ solver:
     max_iterations: 50
 
 output:
-  format: vtkhdf
+  format: vtu
   export_values: [scalar_flux, angular_flux]
 ...
