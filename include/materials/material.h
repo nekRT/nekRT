@@ -7,9 +7,6 @@
 #include <mfem.hpp>
 #include <vector>
 
-#include "regions/region.h"
-#include "utils/input_parameters.h"
-
 namespace nekrt {
 
 struct Region;
