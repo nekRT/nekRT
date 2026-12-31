@@ -163,7 +163,7 @@ struct SolverParams {
 
   /// @brief Degree of angular flux moments to use to make an initial guess
   /// for a GMRES solve. Not used for that yet: solves start from zero.
-  int gmres_angular_flux_degree;
+  int gmres_angular_flux_degree = 0;
 };
 
 /**
