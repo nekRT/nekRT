@@ -3,6 +3,7 @@
 
 #include "regions/region.h"
 
+#include <linalg/vector.hpp>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -59,14 +60,18 @@ mfem::Array<int> CreateElementRegions(
   return element_regions;
 }
 
-mfem::Vector GetTotalXSFromRegions(const mfem::Array<int>& element_regions,
-                                   const std::vector<Region>& regions,
-                                   const std::vector<Material>& materials,
-                                   const int energy_group) {
-  mfem::Vector xs(element_regions.Size());
-  for (auto i = 0; i < element_regions.Size(); i++)
-    xs[i] = materials[regions[element_regions[i]].material_id]
-                .total_xs[energy_group];
+mfem::Vector GetTotalXSByAttribute(const mfem::Mesh& mesh,
+                                   const mfem::Array<int>& element_regions,
+                                   const std::vector<Region> regions,
+                                   const MaterialBank& material_bank,
+                                   const int group) {
+  mfem::Vector xs(mesh.attributes.Max());
+  xs = 0.0;
+  for (auto e = 0; e < mesh.GetNE(); e++) {
+    auto& region = regions[element_regions[e]];
+    auto& material = material_bank.GetByID(region.material_id);
+    xs[mesh.GetAttribute(e) - 1] = material.total_xs[group];
+  }
   return xs;
 }
 

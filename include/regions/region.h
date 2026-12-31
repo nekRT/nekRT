@@ -9,12 +9,10 @@
 #include <unordered_map>
 #include <vector>
 
-#include "materials/material.h"
+#include "materials/material_bank.h"
 #include "utils/input_parameters.h"
 
 namespace nekrt {
-
-struct Material;
 
 /**
  * @brief A region holds collective information about what exists in a single
@@ -63,10 +61,21 @@ mfem::Array<int> CreateElementRegions(
     const std::unordered_map<std::string, int>& region_id_map,
     const mfem::Mesh& mesh);
 
-mfem::Vector GetTotalXSFromRegions(const mfem::Array<int>& element_regions,
-                                   const std::vector<Region>& regions,
-                                   const std::vector<Material>& materials,
-                                   const int energy_group);
+/**
+ * @brief Get the Total XS by mesh attribute
+ *
+ * @param mesh Mesh
+ * @param element_regions Array of element-wise region IDs
+ * @param regions Regions in simulation
+ * @param material_bank Material bank
+ * @param group Energy group number
+ * @return mfem::Vector
+ */
+mfem::Vector GetTotalXSByAttribute(const mfem::Mesh& mesh,
+                                   const mfem::Array<int>& element_regions,
+                                   const std::vector<Region> regions,
+                                   const MaterialBank& material_bank,
+                                   const int group);
 
 }  // namespace nekrt
 

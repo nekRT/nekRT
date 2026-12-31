@@ -208,6 +208,8 @@ int main(int argc, char** argv) {
 
         for (auto g = 0; g < n_groups; g++) {
           ind_source.MakeRef(ind_sources.GetBlock(g), 0);
+          PWConstCoefficient total_xs_coeff(nekrt::GetTotalXSByAttribute(
+              mesh, element_regions, regions, material_bank, g));
           nekrt::ConstructFissionSource(
               old_angular_flux_moments, *se_space.element_restriction(), g,
               simulation_monitor.k_eff, n_flux_moments, element_materials,
@@ -234,12 +236,9 @@ int main(int argc, char** argv) {
             ordinate_cartesian.SetSize(mesh.Dimension());
             VectorConstantCoefficient ordinate(ordinate_cartesian);
 
-            PWConstCoefficient Sigma_t(nekrt::GetTotalXSFromRegions(
-                element_regions, regions, material_bank.materials(), g));
-
             BilinearForm A(&se_space.h1_space());
             A.AddDomainIntegrator(
-                new MassIntegrator(Sigma_t, &se_space.volume_rule()));
+                new MassIntegrator(total_xs_coeff, &se_space.volume_rule()));
             A.AddDomainIntegrator(
                 new ConservativeConvectionIntegrator(ordinate, 1.0));
             // On a boundary face this adds max(Omega . n, 0) psi v: the outflow
