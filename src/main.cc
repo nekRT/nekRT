@@ -8,7 +8,6 @@
 #include <chrono>
 #include <cmath>
 #include <filesystem>
-#include <format>
 #include <iostream>
 #include <limits>
 #include <memory>
@@ -194,8 +193,7 @@ int main(int argc, char** argv) {
 
     // preallocate GMRES solver
     mfem::GMRESSolver gmres;
-    gmres.SetRelTol(1e-8);
-    gmres.SetAbsTol(1e-12);
+    gmres.SetRelTol(1e-10);
     gmres.SetMaxIter(1000);
     gmres.SetKDim(50);
 
@@ -291,9 +289,9 @@ int main(int argc, char** argv) {
             nekrt::NekRTError(
                 !gmres.GetConverged(),
                 "GMRES did not converge. \nFinal residual norm: " +
-                    std::format("{:.4e}", gmres.GetFinalNorm()) +
+                    fmt::format("{:.4e}", gmres.GetFinalNorm()) +
                     "\nFinal relative residual norm: " +
-                    std::format("{:.4e}", gmres.GetFinalRelNorm()));
+                    fmt::format("{:.4e}", gmres.GetFinalRelNorm()));
             summary.transport_solves++;
             summary.gmres_iterations += gmres.GetNumIterations();
             summary.max_gmres_iterations = std::max(

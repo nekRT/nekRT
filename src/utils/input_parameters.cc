@@ -523,16 +523,14 @@ void CheckMaterialParams(const std::vector<MaterialParams>& material_params) {
     NekRTError(material.chis.size() != num_groups,
                prefix + "chi must have the same number of groups as total_xs.");
 
-    if (!material.fission_xs.empty()) {
-      for (auto group = 0; group < num_groups; group++) {
-        CheckFiniteNonNegative(
-            prefix + "fission_xs[" + std::to_string(group) + "]",
-            material.fission_xs[group]);
-        CheckFiniteNonNegative(prefix + "nu[" + std::to_string(group) + "]",
-                               material.nu[group]);
-        CheckFiniteNonNegative(prefix + "chi[" + std::to_string(group) + "]",
-                               material.chis[group]);
-      }
+    for (auto group = 0; group < num_groups; group++) {
+      CheckFiniteNonNegative(
+          prefix + "fission_xs[" + std::to_string(group) + "]",
+          material.fission_xs[group]);
+      CheckFiniteNonNegative(prefix + "nu[" + std::to_string(group) + "]",
+                             material.nu[group]);
+      CheckFiniteNonNegative(prefix + "chi[" + std::to_string(group) + "]",
+                             material.chis[group]);
     }
 
     NekRTError(num_groups != material_params.front().total_xs.size(),

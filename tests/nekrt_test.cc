@@ -26,6 +26,7 @@ namespace {
 // One-group problem on the square [0, 2]^2. The left half (x < 1) is the
 // region "left" and the right half is the region "right".
 struct Problem {
+  double source_strength = 3.0;
   int n_elements = 4;  // per side, even
   int order = 1;
   std::string total_xs = "1.0";
@@ -49,8 +50,6 @@ struct ScalarFlux {
   std::vector<double> points;  // x, y, z of each point
   std::vector<double> values;
 };
-
-constexpr double kSourceStrength = 3.0;
 
 std::string ReadFile(const std::filesystem::path& path) {
   std::ifstream file(path);
@@ -192,7 +191,7 @@ class NekrtTest : public testing::Test {
         << "]]], nu: [0.0], fission_xs: [0.0], chi: [0.0] }\n"
         << "sources:\n"
         << "  - { name: uniform, type: volumetric, strength: ["
-        << kSourceStrength << "] }\n"
+        << problem.source_strength << "] }\n"
         << "regions:\n"
         << "  - { name: left_region, material: left, source: uniform }\n"
         << "  - { name: right_region, material: right, source: uniform }\n"
@@ -249,7 +248,7 @@ TEST_P(NekrtOrderTest, AbsorberConvergesToAnalyticFlux) {
       const double y = flux.points[3 * i + 1];
       double exact = 0.0;
       for (const double distance : {x, 2.0 - x, y, 2.0 - y})
-        exact += kSourceStrength / (4.0 * total_xs) *
+        exact += problem.source_strength / (4.0 * total_xs) *
                  (1.0 - std::exp(-total_xs * distance / sin_polar));
       sum_of_squares += std::pow(flux.values[i] - exact, 2);
     }
@@ -289,6 +288,30 @@ TEST_F(NekrtTest, FissionMatchesEquivalentScattering) {
   ASSERT_EQ(fission_flux.values.size(), scattering_flux.values.size());
   EXPECT_LT(MaxRelativeDifference(fission_flux.values, scattering_flux.values),
             1.0e-8);
+}
+
+// The transport equation is linear, so the flux scales with the source. A
+// convergence test with an absolute tolerance breaks this for weak sources.
+TEST_F(NekrtTest, FluxScalesWithSourceStrength) {
+  Problem problem;
+  problem.left_scatter_xs = "0.5";
+  problem.right_scatter_xs = "0.5";
+  problem.source_strength = 1.0;
+  const RunResult reference_result = Run(problem);
+  ASSERT_EQ(reference_result.exit_code, 0) << reference_result.output;
+  const ScalarFlux reference = ReadScalarFlux();
+  ASSERT_FALSE(reference.values.empty());
+
+  for (const double strength : {1.0e-12, 1.0e12}) {
+    problem.source_strength = strength;
+    const RunResult result = Run(problem);
+    ASSERT_EQ(result.exit_code, 0) << result.output;
+    ScalarFlux scaled = ReadScalarFlux();
+    ASSERT_EQ(scaled.values.size(), reference.values.size());
+    for (double& value : scaled.values) value /= strength;
+    EXPECT_LT(MaxRelativeDifference(scaled.values, reference.values), 1.0e-6)
+        << "strength " << strength;
+  }
 }
 
 // The solution must not depend on what the memory held before the run. glibc
