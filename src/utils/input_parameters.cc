@@ -19,6 +19,7 @@
 #include <utility>
 #include <vector>
 
+#include "utils/enums.h"
 #include "utils/errors.h"
 
 namespace nekrt {
@@ -199,7 +200,11 @@ void ReadQuadSet(const ryml::ConstNodeRef& node, double min, double max,
                  QuadSetParams& quad) {
   quad.type = ParseEnum(Require(node, {"type"}), kQuadSets);
   Require(node, {"n_directions"}).load(&quad.n_points);
-  NekRTError(quad.n_points == 0, "'n_directions' must be at least 1.");
+  NekRTError(quad.n_points < 1, "'n_directions' must be at least 1.");
+  if (quad.type == QuadSetType::Trapezoid ||
+      quad.type == QuadSetType::GaussLobattoLegendre)
+    NekRTError(quad.n_points < 2,
+               "Closed quadrature sets require at least two points.");
   quad.min = min;
   quad.max = max;
 }
@@ -483,6 +488,8 @@ void CheckBoundaryParams(const std::vector<BoundaryParams>& boundary_params) {
 
 void CheckMaterialParams(const std::vector<MaterialParams>& material_params) {
   CheckNames("materials", material_params);
+  NekRTError(material_params.size() < 1,
+             "At least one material must be present in simulation.");
 
   for (const MaterialParams& material : material_params) {
     const std::string prefix = "Material '" + material.name + "': ";
