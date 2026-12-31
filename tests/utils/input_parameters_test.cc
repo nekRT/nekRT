@@ -98,7 +98,6 @@ TEST(InputParameters, ReadsProblemAndMesh) {
 
 TEST(InputParameters, ReadsAngularTensorProduct) {
   const AngularParams& angular = ParseInputString(kValidYaml).angular_params;
-  EXPECT_EQ(angular.model, AngularModel::DiscreteOrdinates);
   EXPECT_EQ(angular.quad_type, SphericalQuadType::TensorProduct);
 
   EXPECT_EQ(angular.polar_quad_set.type, QuadSetType::GaussLegendre);

@@ -126,9 +126,6 @@ struct SourceIterParams {
  *
  */
 struct AngularParams {
-  /// @brief Angular treatment model
-  AngularModel model = AngularModel::DiscreteOrdinates;
-
   /// @brief Type of spherical quadrature set
   SphericalQuadType quad_type = SphericalQuadType::TensorProduct;
 

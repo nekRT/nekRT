@@ -36,12 +36,6 @@ enum class BoundaryType { Vacuum, Reflective };
 enum class SourceType { Volumetric };
 
 /**
- * @brief Available angular treatment models.
- *
- */
-enum class AngularModel { DiscreteOrdinates };
-
-/**
  * @brief Available spherical quadrature types.
  *
  */

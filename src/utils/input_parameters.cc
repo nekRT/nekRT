@@ -11,7 +11,6 @@
 #include <fstream>
 #include <initializer_list>
 #include <iterator>
-#include <numbers>
 #include <ryml.hpp>
 #include <ryml_std.hpp>
 #include <string>
@@ -79,9 +78,6 @@ constexpr std::array kExportValues = {
 
 constexpr std::array kSourceTypes = {
     Entry<SourceType>{"volumetric", SourceType::Volumetric}};
-
-constexpr std::array kAngularModels = {
-    Entry<AngularModel>{"discrete_ordinates", AngularModel::DiscreteOrdinates}};
 
 constexpr std::array kSphericalQuadTypes = {Entry<SphericalQuadType>{
     "tensor_product", SphericalQuadType::TensorProduct}};
@@ -209,8 +205,6 @@ void ReadQuadSet(const ryml::ConstNodeRef& node, double min, double max,
 }
 
 void ReadAngular(const ryml::ConstNodeRef& root, AngularParams& angular) {
-  angular.model =
-      ParseEnum(Require(root, {"angular", "model"}), kAngularModels);
   angular.quad_type =
       ParseEnum(Require(root, {"angular", "type"}), kSphericalQuadTypes);
 
