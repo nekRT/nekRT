@@ -32,10 +32,10 @@
       "properties": {
         "type": {
           "description": "The quadrature rule.",
-          "enum": ["gauss_legendre", "trapezoid"]
+          "enum": ["gauss_legendre", "trapezoid", "gauss_lobatto_legendre"]
         },
         "n_directions": {
-          "description": "The number of directions in the set.",
+          "description": "The number of directions in the set. 'trapezoid' and 'gauss_lobatto_legendre' need at least 2.",
           "type": "integer",
           "minimum": 1
         }
@@ -92,7 +92,7 @@
             "$ref": "#/$defs/name"
           },
           "type": {
-            "description": "The type of boundary condition to be applied.",
+            "description": "The type of boundary condition to be applied. 'reflective' is accepted but not supported by the solver yet.",
             "enum": ["vacuum", "reflective"]
           }
         }
@@ -105,7 +105,7 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["name", "total_xs", "scatter_xs"],
+        "required": ["name", "total_xs", "scatter_xs", "nu", "fission_xs", "chi"],
         "properties": {
           "name": {
             "description": "The name of the material.",
@@ -130,6 +130,24 @@
                 "items": { "type": "number", "minimum": 0 }
               }
             }
+          },
+          "nu": {
+            "description": "Group-wise average number of neutrons born per fission. Use zeros for a non-fissile material.",
+            "type": "array",
+            "minItems": 1,
+            "items": { "type": "number" }
+          },
+          "fission_xs": {
+            "description": "Group-wise fission cross section values in 1/cm. Use zeros for a non-fissile material.",
+            "type": "array",
+            "minItems": 1,
+            "items": { "type": "number" }
+          },
+          "chi": {
+            "description": "Fraction of fission neutrons born into each group. Use zeros for a non-fissile material.",
+            "type": "array",
+            "minItems": 1,
+            "items": { "type": "number" }
           }
         }
       }
@@ -151,7 +169,7 @@
             "enum": ["volumetric"]
           },
           "strength": {
-            "description": "Group-wise isotropic source strengths. Values must be ordered from lowest energy to highest. Units in n/cm3/s/str.",
+            "description": "Group-wise isotropic source strengths. Values must be ordered from lowest energy to highest. Totals over all angles, in n/cm3/s.",
             "type": "array",
             "minItems": 1,
             "items": { "type": "number", "minimum": 0 }
@@ -187,7 +205,7 @@
       "description": "Angular discretization.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["model", "type"],
+      "required": ["type"],
       "allOf": [
         {
           "if": { "properties": { "type": { "const": "tensor_product" } } },
@@ -195,10 +213,6 @@
         }
       ],
       "properties": {
-        "model": {
-          "description": "The angular discretization method.",
-          "enum": ["discrete_ordinates"]
-        },
         "type": {
           "description": "The quadrature layout. A 'lebedev' option is planned alongside 'tensor_product'.",
           "enum": ["tensor_product"]
@@ -217,16 +231,16 @@
       "description": "Spatial discretization.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["node_placement", "nodes_per_axis"],
+      "required": ["node_placement", "order"],
       "properties": {
         "node_placement": {
           "description": "Placement of nodes within each element.",
           "enum": ["gauss_lobatto_legendre"]
         },
-        "nodes_per_axis": {
-          "description": "Number of nodes along each axis of an element.",
+        "order": {
+          "description": "Polynomial order of the elements.",
           "type": "integer",
-          "minimum": 2
+          "minimum": 1
         }
       }
     },
@@ -234,8 +248,13 @@
       "description": "Solver settings.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["source_iterations"],
+      "required": ["gmres_angular_flux_degree", "source_iterations"],
       "properties": {
+        "gmres_angular_flux_degree": {
+          "description": "Spherical harmonics degree of the stored angular flux moments.",
+          "type": "integer",
+          "minimum": 0
+        },
         "source_iterations": {
           "description": "Source iteration settings.",
           "type": "object",
@@ -243,7 +262,7 @@
           "required": ["tolerance", "max_iterations"],
           "properties": {
             "tolerance": {
-              "description": "Convergence tolerance.",
+              "description": "Relative convergence tolerance.",
               "type": "number",
               "exclusiveMinimum": 0
             },
@@ -264,10 +283,10 @@
       "properties": {
         "format": {
           "description": "The output file format.",
-          "enum": ["vtkhdf"]
+          "enum": ["vtu"]
         },
         "export_values": {
-          "description": "The quantities to write to the output file.",
+          "description": "The quantities to write to the output file. 'angular_flux' is accepted but not supported by the solver yet.",
           "type": "array",
           "uniqueItems": true,
           "items": { "enum": ["scalar_flux", "angular_flux"] }

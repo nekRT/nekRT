@@ -27,6 +27,9 @@ struct QuadSetParams {
   /// @brief Maximum value (integrate to value). Set by the reader from the
   /// set's role, not read from the input file.
   double max = 0.0;
+
+  /// @brief Is the set periodic on the given interval?
+  bool is_periodic = false;
 };
 }  // namespace nekrt
 

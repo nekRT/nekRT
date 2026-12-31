@@ -22,6 +22,9 @@ struct QuadSet1D {
 
   /// @brief Quadrature nodes
   mfem::Vector nodes;
+
+  /// @brief Number of nodes in quadrature set
+  size_t n_nodes;
 };
 
 /**
@@ -45,6 +48,9 @@ struct QuadSet2D {
 
   /// @brief Second axis' nodes
   mfem::Vector second_axis_nodes;
+
+  /// @brief Number of nodes in quadrature set
+  size_t n_nodes;
 };
 
 /**
@@ -112,6 +118,69 @@ QuadSet2D SphericalQuadSet(const AngularParams& angular_params);
  */
 double Integrate(const mfem::Vector& grid_function,
                  const mfem::Vector& weights);
+
+/**
+ * @brief Given polar angles, compute the equivalent angle in Cartesian unit
+ * vectors on the unit sphere.
+ *
+ * @param azimuth Azimuthal angle (radians)
+ * @param polar Polar angle (radians)
+ * @return mfem::Vector
+ */
+mfem::Vector PolarToRectangular(const double azimuth, const double polar);
+
+/**
+ * @brief Get the index in the vector of azimuthal values corresponding to
+ * ordinate n.
+ *
+ * @param quad_set Quadrature set
+ * @param n n
+ * @return int
+ */
+static inline int OrdinateAzimuthIndex(const QuadSet2D& quad_set,
+                                       const size_t n) {
+  return n % quad_set.first_axis_nodes.Size();
+}
+
+/**
+ * @brief Get the index in the vector of polar cosine values corresponding to
+ * ordinate n.
+ *
+ * @param quad_set Quadrature set
+ * @param n n
+ * @return int
+ */
+static inline int OrdinatePolarIndex(const QuadSet2D& quad_set,
+                                     const size_t n) {
+  return n / quad_set.first_axis_nodes.Size();
+}
+
+/**
+ * @brief Get the azimuthal angle corresponding to the n-th term in the
+ * quadrature set.
+ *
+ * @param n n-th term in quadrature set (zero-indexed)
+ * @param quad_set Quadrature set
+ * @return double
+ */
+static inline double GetAzimuthValue(const size_t n,
+                                     const QuadSet2D& quad_set) {
+  return quad_set.first_axis_nodes[OrdinateAzimuthIndex(quad_set, n)];
+}
+
+/**
+ * @brief Get the polar angle cosine value corresponding to the n-th term in the
+ * quadrature set.
+ *
+ * @param n n-th term in quadrature set (zero-indexed)
+ * @param quad_set Quadrature set
+ * @return double
+ */
+static inline double GetPolarCosineValue(const size_t n,
+                                         const QuadSet2D& quad_set) {
+  return quad_set.second_axis_nodes[OrdinatePolarIndex(quad_set, n)];
+}
+
 }  // namespace nekrt
 
 #endif  // NEKRT_QUADRATURE_QUADRATURE_H_

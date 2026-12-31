@@ -7,7 +7,9 @@
 #include <cstddef>
 #include <string>
 #include <string_view>
+#include <vector>
 
+#include "utils/enums.h"
 #include "utils/input_parameters.h"
 
 namespace nekrt {
@@ -104,8 +106,8 @@ void PrintMeshInfo(std::size_t n_nodes, std::size_t n_elements,
 /// One scattering (inner) iteration, printed as a source iteration table row.
 struct ScatterIterationRow {
   unsigned int iteration = 0;   ///< Scattering iteration number.
-  double flux_error = 0.0;      ///< Change in scalar flux since last iteration.
-  double relative_error = 0.0;  ///< flux_error relative to the scalar flux.
+  double source_change = 0.0;   ///< Change in scattering source moments.
+  double relative_error = 0.0;  ///< source_change over the source norm.
 };
 
 /// One power (outer) iteration, printed in the eigenvalue columns of a row.
@@ -170,6 +172,64 @@ void PrintSourceIterationRow(const ScatterIterationRow& scatter);
  */
 void PrintSourceIterationRow(const EigenvalueIterationRow& eigenvalue,
                              const ScatterIterationRow& scatter);
+
+/// What the solver writes at the end of a run.
+struct ExportInfo {
+  OutputFormat format = OutputFormat::VTU;  ///< Output file format.
+  std::string directory;            ///< Directory of the data collection.
+  std::vector<std::string> fields;  ///< Names of the exported fields.
+};
+
+/**
+ * @brief Format the export section: output format, directory, and fields.
+ *
+ * @param export_info What is written and where.
+ * @return Formatted section. It ends after the last field, so that a line
+ *   reporting the written file can follow it.
+ */
+std::string FormatExport(const ExportInfo& export_info);
+
+/**
+ * @brief Print the export section (see FormatExport()).
+ *
+ * @param export_info What is written and where.
+ */
+void PrintExport(const ExportInfo& export_info);
+
+/// Statistics of a finished run, printed in the run summary section.
+struct RunSummary {
+  RunMode run_mode = RunMode::FixedSource;  ///< Problem type.
+  unsigned int outer_iterations = 0;        ///< Outer (power) passes.
+  unsigned int scatter_iterations = 0;  ///< Scattering iterations, all passes.
+  unsigned int max_scatter_iterations = 0;  ///< Most in one outer pass.
+  double tolerance = 0.0;                   ///< Source iteration tolerance.
+  double scatter_error = 0.0;               ///< Last scattering relative error.
+  bool has_outer_error = false;      ///< False when no material fissions.
+  double outer_error = 0.0;          ///< Last outer relative error.
+  std::size_t transport_solves = 0;  ///< Solves, group x ordinate x sweep.
+  std::size_t gmres_iterations = 0;  ///< GMRES iterations over all solves.
+  int max_gmres_iterations = 0;      ///< Most GMRES iterations in one solve.
+  double setup_time = 0.0;           ///< Wall seconds from start to iteration.
+  double iteration_time = 0.0;       ///< Wall seconds in source iteration.
+  double output_time = 0.0;          ///< Wall seconds writing output.
+  double total_time = 0.0;           ///< Wall seconds for the whole run.
+};
+
+/**
+ * @brief Format the run summary section: iteration counts, final errors,
+ * solver work, and wall times.
+ *
+ * @param summary Statistics of the finished run.
+ * @return Formatted section.
+ */
+std::string FormatRunSummary(const RunSummary& summary);
+
+/**
+ * @brief Print the run summary section (see FormatRunSummary()).
+ *
+ * @param summary Statistics of the finished run.
+ */
+void PrintRunSummary(const RunSummary& summary);
 
 }  // namespace nekrt
 

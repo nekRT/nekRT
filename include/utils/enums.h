@@ -9,13 +9,13 @@ namespace nekrt {
  * @brief Available run modes.
  *
  */
-enum class RunMode { FixedSource };
+enum class RunMode { FixedSource, KEigenvalue };
 
 /**
  * @brief Available output file formats.
  *
  */
-enum class OutputFormat { VTKHDF };
+enum class OutputFormat { VTU };
 
 /**
  * @brief Available values to be exported from the simulation.
@@ -34,12 +34,6 @@ enum class BoundaryType { Vacuum, Reflective };
  *
  */
 enum class SourceType { Volumetric };
-
-/**
- * @brief Available angular treatment models.
- *
- */
-enum class AngularModel { DiscreteOrdinates };
 
 /**
  * @brief Available spherical quadrature types.

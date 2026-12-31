@@ -65,6 +65,18 @@ struct MaterialParams {
   /// the entry is `scatter_moments[(moment * G + from) * G + to]` with `G` =
   /// `total_xs.size()`. Holds `G * G` entries per listed moment.
   std::vector<double> scatter_moments;
+
+  /// Number of neutrons produced per fission event, ordered lowest energy group
+  /// to highest.
+  std::vector<double> nu;
+
+  /// Fission cross sections per group in 1/cm, values stored as a vector in
+  /// *increasing* energy group.
+  std::vector<double> fission_xs;
+
+  /// \f$\chi\f$, the fraction of the number of neutrons born into an energy
+  /// group. Values are stored as a vector in *increasing* energy group.
+  std::vector<double> chis;
 };
 
 /**
@@ -78,7 +90,8 @@ struct SourceParams {
   /// @brief Kind of source
   SourceType type = SourceType::Volumetric;
 
-  /// @brief Isotropic source strength per group in n/cm^3/s/str
+  /// @brief Isotropic source strength per group in n/cm^3/s, integrated over
+  /// all angles
   std::vector<double> strengths;
 };
 
@@ -114,9 +127,6 @@ struct SourceIterParams {
  *
  */
 struct AngularParams {
-  /// @brief Angular treatment model
-  AngularModel model = AngularModel::DiscreteOrdinates;
-
   /// @brief Type of spherical quadrature set
   SphericalQuadType quad_type = SphericalQuadType::TensorProduct;
 
@@ -139,8 +149,8 @@ struct SpatialParams {
   /// GaussLobattoLegendre set.
   QuadSetType se_node_placement = QuadSetType::GaussLobattoLegendre;
 
-  /// @brief Number of nodes along each axis of an element (at least 2).
-  std::size_t nodes_per_axis = 2;
+  /// @brief Polynomial order of the elements (at least 1).
+  std::size_t order = 1;
 };
 
 /**
@@ -150,6 +160,10 @@ struct SpatialParams {
 struct SolverParams {
   /// @brief Source iteration parameters
   SourceIterParams source_iter_params;
+
+  /// @brief Degree of angular flux moments to use to make an initial guess
+  /// for a GMRES solve. Not used for that yet: solves start from zero.
+  int gmres_angular_flux_degree = 0;
 };
 
 /**
@@ -158,7 +172,7 @@ struct SolverParams {
  */
 struct OutputParams {
   /// @brief Output format
-  OutputFormat output_format = OutputFormat::VTKHDF;
+  OutputFormat output_format = OutputFormat::VTU;
 
   /// @brief Values to be exported at the end of the simulation
   std::vector<ExportValues> export_values;
@@ -332,11 +346,11 @@ void CheckRegionParams(const std::vector<RegionParams>& region_params);
 /**
  * @brief Checks the `spatial` block.
  *
- * Gauss-Lobatto-Legendre elements need at least 2 nodes per axis, because the
- * element end points are nodes.
+ * Gauss-Lobatto-Legendre elements need a polynomial order of at least 1,
+ * because the element end points are nodes.
  *
  * @param spatial_params The spatial parameters to check.
- * @throws Error If `nodes_per_axis` is less than 2.
+ * @throws Error If `order` is less than 1.
  */
 void CheckSpatialParams(const SpatialParams& spatial_params);
 

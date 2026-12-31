@@ -53,6 +53,25 @@ mfem::Array<int> CreateElementBoundaries(
     const std::unordered_map<std::string, int>& boundary_id_map,
     const mfem::Mesh& mesh);
 
+/**
+ * @brief Creates an MFEM boundary attribute marker for one boundary condition
+ * type.
+ *
+ * `marker[attribute - 1]` is 1 when the boundary elements with that attribute
+ * belong to a boundary of type `type`, and 0 otherwise. The result can be
+ * passed to `AddBdrFaceIntegrator` and similar MFEM functions.
+ *
+ * @param mesh Mesh whose boundary attributes are marked.
+ * @param element_boundaries Boundary index of each boundary element (see
+ *   CreateElementBoundaries()).
+ * @param boundaries Boundaries in the simulation.
+ * @param type Boundary condition type to mark.
+ * @return Marker of size `mesh.bdr_attributes.Max()`.
+ */
+mfem::Array<int> CreateBoundaryMarker(
+    const mfem::Mesh& mesh, const mfem::Array<int>& element_boundaries,
+    const std::vector<Boundary>& boundaries, BoundaryType type);
+
 }  // namespace nekrt
 
 #endif  // NEKRT_BCS_BOUNDARY_H_

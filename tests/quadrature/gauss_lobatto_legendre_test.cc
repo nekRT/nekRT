@@ -10,10 +10,10 @@
 
 #include "../tests/constants.h"
 #include "helpers.h"
+#include "math/legendre_polynomials.h"
+#include "math/numerics.h"
 #include "quadrature/quadrature.h"
 #include "utils/errors.h"
-#include "utils/legendre_polynomials.h"
-#include "utils/numerics.h"
 
 namespace nekrt {
 

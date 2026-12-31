@@ -19,7 +19,7 @@ namespace nekrt {
 // A complete two-group input.
 constexpr char kValidYaml[] = R"(version: 0
 problem:
-  name: lathrop
+  name: test
   mode: fixed_source
 mesh:
   filename: lathrop.msh
@@ -32,9 +32,15 @@ materials:
   - name: fuel
     total_xs: [0.75, 1.5]
     scatter_xs: [[[0.1, 0.2], [0.3, 0.4]]]
+    nu: [0, 0]
+    fission_xs: [1.0, 0]
+    chi: [0.0, 1.0]
   - name: moderator
     total_xs: [2.0, 3.0]
     scatter_xs: [[[0.5, 0.6], [0.7, 0.8]]]
+    nu: [0, 0]
+    fission_xs: [0, 0]
+    chi: [0.0, 0.0]
 sources:
   - name: square_source
     type: volumetric
@@ -46,19 +52,19 @@ regions:
   - name: moderator_region
     material: moderator
 angular:
-  model: discrete_ordinates
   type: tensor_product
   polar_quad_set: { type: gauss_legendre, n_directions: 4 }
   azimuthal_quad_set: { type: trapezoid, n_directions: 6 }
 spatial:
   node_placement: gauss_lobatto_legendre
-  nodes_per_axis: 3
+  order: 2
 solver:
+  gmres_angular_flux_degree: 0
   source_iterations:
     tolerance: 1.0e-6
     max_iterations: 50
 output:
-  format: vtkhdf
+  format: vtu
   export_values: [scalar_flux, angular_flux]
 )";
 
@@ -84,25 +90,27 @@ std::string ParseErrorMessage(const std::string& yaml) {
 
 TEST(InputParameters, ReadsProblemAndMesh) {
   const InputParameters input = ParseInputString(kValidYaml);
-  EXPECT_EQ(input.problem_params.name, "lathrop");
+  EXPECT_EQ(input.problem_params.name, "test");
   EXPECT_EQ(input.problem_params.run_mode, RunMode::FixedSource);
   EXPECT_EQ(input.mesh_params.filename, "lathrop.msh");
 }
 
 TEST(InputParameters, ReadsAngularTensorProduct) {
   const AngularParams& angular = ParseInputString(kValidYaml).angular_params;
-  EXPECT_EQ(angular.model, AngularModel::DiscreteOrdinates);
   EXPECT_EQ(angular.quad_type, SphericalQuadType::TensorProduct);
 
   EXPECT_EQ(angular.polar_quad_set.type, QuadSetType::GaussLegendre);
   EXPECT_EQ(angular.polar_quad_set.n_points, 4u);
   EXPECT_DOUBLE_EQ(angular.polar_quad_set.min, -1.0);
   EXPECT_DOUBLE_EQ(angular.polar_quad_set.max, 1.0);
+  EXPECT_FALSE(angular.polar_quad_set.is_periodic);
 
   EXPECT_EQ(angular.azimuthal_quad_set.type, QuadSetType::Trapezoid);
   EXPECT_EQ(angular.azimuthal_quad_set.n_points, 6u);
   EXPECT_DOUBLE_EQ(angular.azimuthal_quad_set.min, 0.0);
   EXPECT_DOUBLE_EQ(angular.azimuthal_quad_set.max, 2.0 * std::numbers::pi);
+  // The azimuth is periodic, so 0 and 2 pi are the same direction.
+  EXPECT_TRUE(angular.azimuthal_quad_set.is_periodic);
 }
 
 TEST(InputParameters, TensorProductRequiresBothQuadSets) {
@@ -130,6 +138,22 @@ TEST(InputParameters, QuadSetNeedsAtLeastOneDirection) {
       ParseInputString(Modified("n_directions: 4", "n_directions: -1")), Error);
 }
 
+// A closed rule has a node at each end of the interval.
+TEST(InputParameters, ClosedPolarQuadSetNeedsTwoDirections) {
+  for (const std::string type : {"trapezoid", "gauss_lobatto_legendre"}) {
+    const std::string set = "{ type: " + type + ", n_directions: ";
+    EXPECT_THROW(ParseInputString(Modified(
+                     "{ type: gauss_legendre, n_directions: 4", set + "1")),
+                 Error)
+        << type;
+    EXPECT_NO_THROW(ParseInputString(
+        Modified("{ type: gauss_legendre, n_directions: 4", set + "2")))
+        << type;
+  }
+  EXPECT_NO_THROW(
+      ParseInputString(Modified("n_directions: 4", "n_directions: 1")));
+}
+
 TEST(InputParameters, QuadSetMissingNDirectionsThrows) {
   const std::string what = ParseErrorMessage(Modified(
       "{ type: gauss_legendre, n_directions: 4 }", "{ type: gauss_legendre }"));
@@ -138,16 +162,24 @@ TEST(InputParameters, QuadSetMissingNDirectionsThrows) {
 
 TEST(InputParameters, ReadsNumbers) {
   const InputParameters input = ParseInputString(kValidYaml);
-  EXPECT_EQ(input.spatial_params.nodes_per_axis, 3u);
+  EXPECT_EQ(input.spatial_params.order, 2u);
   EXPECT_EQ(input.spatial_params.se_node_placement,
             QuadSetType::GaussLobattoLegendre);
   EXPECT_DOUBLE_EQ(input.solver_params.source_iter_params.tolerance, 1.0e-6);
   EXPECT_EQ(input.solver_params.source_iter_params.max_iterations, 50u);
+  EXPECT_EQ(input.solver_params.gmres_angular_flux_degree, 0);
+}
+
+TEST(InputParameters, GmresAngularFluxDegreeIsRequired) {
+  const std::string what =
+      ParseErrorMessage(Modified("  gmres_angular_flux_degree: 0\n", ""));
+  EXPECT_NE(what.find("'solver.gmres_angular_flux_degree'"), std::string::npos)
+      << what;
 }
 
 TEST(InputParameters, ReadsExportValuesInOrder) {
   const InputParameters input = ParseInputString(kValidYaml);
-  EXPECT_EQ(input.output_params.output_format, OutputFormat::VTKHDF);
+  EXPECT_EQ(input.output_params.output_format, OutputFormat::VTU);
   ASSERT_EQ(input.output_params.export_values.size(), 2u);
   EXPECT_EQ(input.output_params.export_values[0], ExportValues::ScalarFlux);
   EXPECT_EQ(input.output_params.export_values[1], ExportValues::AngularFlux);
@@ -188,6 +220,13 @@ TEST(InputParameters, ReadsMaterialsAndFlattensScatter) {
   EXPECT_EQ(input.materials[1].name, "moderator");
   EXPECT_EQ(input.materials[1].scatter_moments,
             (std::vector<double>{0.5, 0.6, 0.7, 0.8}));
+
+  EXPECT_EQ(input.materials[0].nu, (std::vector<double>{0.0, 0.0}));
+  EXPECT_EQ(input.materials[0].fission_xs, (std::vector<double>{1.0, 0.0}));
+  EXPECT_EQ(input.materials[0].chis, (std::vector<double>{0.0, 1.0}));
+  EXPECT_EQ(input.materials[1].nu, (std::vector<double>{0.0, 0.0}));
+  EXPECT_EQ(input.materials[1].fission_xs, (std::vector<double>{0.0, 0.0}));
+  EXPECT_EQ(input.materials[1].chis, (std::vector<double>{0.0, 0.0}));
 }
 
 TEST(InputParameters, RaggedScatterThrows) {
@@ -335,7 +374,7 @@ TEST(InputParameters, ReadsFileAndPrefixesErrorsWithFilename) {
   const std::string good = testing::TempDir() + "good.yaml";
   std::ofstream(good) << kValidYaml;
   const InputParameters input = ReadInputFile(good);
-  EXPECT_EQ(input.problem_params.name, "lathrop");
+  EXPECT_EQ(input.problem_params.name, "test");
   EXPECT_EQ(input.mesh_params.filename, ResolveMeshPath(good, "lathrop.msh"));
 
   const std::string bad = testing::TempDir() + "bad.yaml";
@@ -357,20 +396,25 @@ TEST(InputParameters, ReadsLathropExample) {
   ASSERT_EQ(input.materials.size(), 1u);
   EXPECT_EQ(input.materials[0].total_xs, (std::vector<double>{0.75}));
   EXPECT_EQ(input.materials[0].scatter_moments, (std::vector<double>{0.5}));
+  EXPECT_EQ(input.materials[0].nu, (std::vector<double>{0.0}));
+  EXPECT_EQ(input.materials[0].fission_xs, (std::vector<double>{0.0}));
+  EXPECT_EQ(input.materials[0].chis, (std::vector<double>{1.0}));
+  EXPECT_EQ(input.solver_params.gmres_angular_flux_degree, 1);
   ASSERT_EQ(input.sources.size(), 1u);
   ASSERT_EQ(input.sources[0].strengths.size(), 1u);
-  EXPECT_DOUBLE_EQ(input.sources[0].strengths[0],
-                   1.0 / (4.0 * std::numbers::pi));
+  // Source strengths are totals over all angles (n/cm^3/s).
+  EXPECT_DOUBLE_EQ(input.sources[0].strengths[0], 1.0);
   EXPECT_EQ(input.angular_params.polar_quad_set.n_points, 4u);
   EXPECT_EQ(input.angular_params.azimuthal_quad_set.n_points, 4u);
-  EXPECT_EQ(input.spatial_params.nodes_per_axis, 3u);
-  EXPECT_EQ(input.output_params.export_values.size(), 2u);
+  EXPECT_EQ(input.spatial_params.order, 2u);
+  EXPECT_EQ(input.output_params.export_values,
+            (std::vector<ExportValues>{ExportValues::ScalarFlux}));
 }
 
 TEST(InputParameters, AcceptsDocumentMarkers) {
   EXPECT_EQ(ParseInputString(std::string("---\n") + kValidYaml + "...\n")
                 .problem_params.name,
-            "lathrop");
+            "test");
 }
 
 TEST(InputParameters, RejectsMultipleDocuments) {
@@ -449,6 +493,16 @@ TEST(InputChecks, MaterialsMustHaveTheSameNumberOfGroups) {
       {"Material 'moderator'", "same number of groups"});
 }
 
+TEST(InputChecks, FissionDataMustMatchGroupCount) {
+  ExpectParseErrorContains(Modified("nu: [0, 0]", "nu: [0]"),
+                           {"Material 'fuel'", "nu", "same number of groups"});
+  ExpectParseErrorContains(
+      Modified("fission_xs: [1.0, 0]", "fission_xs: [1.0]"),
+      {"Material 'fuel'", "fission_xs", "same number of groups"});
+  ExpectParseErrorContains(Modified("chi: [0.0, 1.0]", "chi: [0.0, 1.0, 0.0]"),
+                           {"Material 'fuel'", "chi", "same number of groups"});
+}
+
 TEST(InputChecks, DuplicateRegionNameThrows) {
   ExpectParseErrorContains(
       Modified("name: moderator_region", "name: fuel_region"),
@@ -484,9 +538,9 @@ TEST(InputChecks, NegativeSourceStrengthThrows) {
       {"Source 'square_source'", "strength[1]", "must be finite and >= 0"});
 }
 
-TEST(InputChecks, TooFewNodesPerAxisThrows) {
-  ExpectParseErrorContains(Modified("nodes_per_axis: 3", "nodes_per_axis: 1"),
-                           {"nodes_per_axis", "at least 2"});
+TEST(InputChecks, OrderBelowOneThrows) {
+  ExpectParseErrorContains(Modified("order: 2", "order: 0"),
+                           {"order", "at least 1"});
 }
 
 TEST(InputChecks, InvalidSolverSettingsThrow) {
@@ -496,6 +550,9 @@ TEST(InputChecks, InvalidSolverSettingsThrow) {
                            {"tolerance", "greater than 0"});
   ExpectParseErrorContains(Modified("max_iterations: 50", "max_iterations: 0"),
                            {"max_iterations", "at least 1"});
+  ExpectParseErrorContains(
+      Modified("gmres_angular_flux_degree: 0", "gmres_angular_flux_degree: -1"),
+      {"solver.gmres_angular_flux_degree"});
 }
 
 TEST(InputChecks, ValidInputPassesEveryCheck) {
@@ -516,6 +573,9 @@ MaterialParams MakeMaterial(const std::string& name) {
   material.name = name;
   material.total_xs = {1.0};
   material.scatter_moments = {0.5};
+  material.nu = {0.0};
+  material.fission_xs = {0.0};
+  material.chis = {0.0};
   return material;
 }
 
@@ -536,6 +596,22 @@ TEST(InputChecks, NonFiniteCrossSectionsThrow) {
   EXPECT_THROW(CheckMaterialParams({material}), Error);
 }
 
+TEST(InputChecks, InvalidFissionDataThrows) {
+  for (const double value : {std::numeric_limits<double>::quiet_NaN(),
+                             std::numeric_limits<double>::infinity(), -1.0}) {
+    MaterialParams material = MakeMaterial("m");
+    material.nu = {value};
+    EXPECT_THROW(CheckMaterialParams({material}), Error) << "nu " << value;
+    material = MakeMaterial("m");
+    material.fission_xs = {value};
+    EXPECT_THROW(CheckMaterialParams({material}), Error)
+        << "fission_xs " << value;
+    material = MakeMaterial("m");
+    material.chis = {value};
+    EXPECT_THROW(CheckMaterialParams({material}), Error) << "chi " << value;
+  }
+}
+
 TEST(InputChecks, ZeroCrossSectionsAreAllowed) {
   MaterialParams material = MakeMaterial("void_like");
   material.total_xs = {0.0};
@@ -553,9 +629,12 @@ TEST(InputChecks, MaterialNeedsGroupsAndMoments) {
   EXPECT_THROW(CheckMaterialParams({material}), Error);
 }
 
-TEST(InputChecks, EmptyListsAreValidForNamedBlocks) {
+TEST(InputChecks, AtLeastOneMaterialIsRequired) {
+  EXPECT_THROW(CheckMaterialParams({}), Error);
+}
+
+TEST(InputChecks, EmptyListsAreValidForOptionalBlocks) {
   EXPECT_NO_THROW(CheckBoundaryParams({}));
-  EXPECT_NO_THROW(CheckMaterialParams({}));
   EXPECT_NO_THROW(CheckSourceParams({}));
 }
 
@@ -576,13 +655,13 @@ TEST(InputChecks, NonFiniteSourceStrengthsThrow) {
   EXPECT_THROW(CheckSourceParams({source}), Error);
 }
 
-TEST(InputChecks, SpatialNodesPerAxisBoundary) {
+TEST(InputChecks, SpatialOrderBoundary) {
   SpatialParams spatial;
-  spatial.nodes_per_axis = 0;
+  spatial.order = 0;
   EXPECT_THROW(CheckSpatialParams(spatial), Error);
-  spatial.nodes_per_axis = 1;
-  EXPECT_THROW(CheckSpatialParams(spatial), Error);
-  spatial.nodes_per_axis = 2;
+  spatial.order = 1;
+  EXPECT_NO_THROW(CheckSpatialParams(spatial));
+  spatial.order = 2;
   EXPECT_NO_THROW(CheckSpatialParams(spatial));
 }
 

@@ -10,13 +10,18 @@ add_library(
 	quadrature/quadrature.cc
 	utils/errors.cc
 	utils/input_parameters.cc
-	utils/legendre_polynomials.cc
+	math/legendre_polynomials.cc
+	math/real_spherical_harmonics.cc
 	utils/output.cc
 	materials/material.cc
+	materials/material_bank.cc
 	sources/source.cc
 	regions/region.cc
 	bcs/boundary.cc
 	mesh/attributes.cc
+	spatial/spectral_element_space.cc
+	simulation/simulation_monitor.cc
+	physics.cc
 )
 
 target_compile_features(nekrt_lib PUBLIC cxx_std_20)

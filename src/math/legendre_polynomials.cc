@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: BSD-3-Clause
 // Copyright (c) 2026, nekRT
 
-#include "utils/legendre_polynomials.h"
+#include "math/legendre_polynomials.h"
 
 #include <cmath>
 
+#include "math/numerics.h"
 #include "utils/errors.h"
-#include "utils/numerics.h"
 
 namespace nekrt {
 
@@ -132,5 +132,9 @@ double ApproximateLegendrePrimeRoot(const int n, const int k) {
   NEKRT_ASSERT(k < n - 1, "k must be less than n-1.");
   return -(ApproximateLegendreRoot(n, k) + ApproximateLegendreRoot(n, k + 1)) /
          2.0;
+}
+
+double LegendreExpansionCoefficient(const int m, const double mu) {
+  return (2.0 * m + 1) / (4.0 * M_PI) * LegendrePolynomial(m, mu);
 }
 }  // namespace nekrt

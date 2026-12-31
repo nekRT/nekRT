@@ -42,4 +42,17 @@ mfem::Array<int> CreateElementBoundaries(
   return element_boundaries;
 }
 
+mfem::Array<int> CreateBoundaryMarker(
+    const mfem::Mesh& mesh, const mfem::Array<int>& element_boundaries,
+    const std::vector<Boundary>& boundaries, const BoundaryType type) {
+  mfem::Array<int> marker(mesh.bdr_attributes.Max());
+  marker = 0;
+  for (int b = 0; b < mesh.GetNBE(); b++) {
+    if (boundaries[element_boundaries[b]].type == type) {
+      marker[mesh.GetBdrAttribute(b) - 1] = 1;
+    }
+  }
+  return marker;
+}
+
 }  // namespace nekrt

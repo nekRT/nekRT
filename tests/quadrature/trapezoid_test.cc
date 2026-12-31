@@ -12,7 +12,6 @@
 #include "helpers.h"
 #include "quadrature/quadrature.h"
 #include "utils/errors.h"
-#include "utils/numerics.h"
 
 namespace nekrt {
 
@@ -96,7 +95,7 @@ TEST_P(TrapezoidTest, TrapezoidMatchesInPlaceFunction) {
   const int n = GetParam();
   const QuadSet1D quad_set = Trapezoid(n);
   QuadSet1D expected;
-  TrapezoidNodesAndWeights(expected, n, -1.0, 1.0);
+  TrapezoidNodesAndWeights(expected, n, -1.0, 1.0, false);
   ASSERT_EQ(quad_set.nodes.Size(), n);
   ASSERT_EQ(quad_set.weights.Size(), n);
   for (int i = 0; i < n; i++) {
@@ -112,7 +111,7 @@ TEST_P(TrapezoidTest, InPlaceFunctionOverwritesExistingSet) {
   const QuadSet1D expected = Trapezoid(n);
 
   QuadSet1D reused = Trapezoid(n + 3);
-  TrapezoidNodesAndWeights(reused, n, -1.0, 1.0);
+  TrapezoidNodesAndWeights(reused, n, -1.0, 1.0, false);
 
   ASSERT_EQ(reused.nodes.Size(), n);
   ASSERT_EQ(reused.weights.Size(), n);
@@ -158,17 +157,6 @@ TEST(Trapezoid, FivePointRule) {
 // Non-default intervals
 // =======================================================================
 
-// The azimuthal quadrature set lives on [0, 2*pi].
-TEST(Trapezoid, AzimuthalIntervalEndpointsAndWeightSum) {
-  const double two_pi = 2.0 * std::numbers::pi;
-  const QuadSet1D quad_set = Trapezoid(9, 0.0, two_pi);
-  EXPECT_EQ(quad_set.nodes[0], 0.0);
-  EXPECT_NEAR(quad_set.nodes[8], two_pi, kExpNearTolerance);
-  double sum = 0.0;
-  for (int i = 0; i < 9; i++) sum += quad_set.weights[i];
-  EXPECT_NEAR(sum, two_pi, kExpNearTolerance);
-}
-
 // For periodic integrands the trapezoid rule is exact for trigonometric
 // polynomials up to degree n - 2 (here: n = 9 points, 8 intervals).
 TEST(Trapezoid, ExactForPeriodicTrigonometricPolynomialsOnZeroToTwoPi) {
@@ -196,6 +184,89 @@ TEST(Trapezoid, LinearFunctionOnAsymmetricInterval) {
 }
 
 // =======================================================================
+// Periodic rule: n distinct points on [a, b), as used for the azimuthal axis
+// =======================================================================
+
+class PeriodicTrapezoidTest : public ::testing::TestWithParam<int> {};
+
+INSTANTIATE_TEST_SUITE_P(PointCounts, PeriodicTrapezoidTest,
+                         ::testing::Values(2, 3, 4, 5, 10, 11, 50));
+
+// Nodes are 2 pi k / n. The last node stops one spacing short of 2 pi, so the
+// direction at 0 (= 2 pi) is not duplicated.
+TEST_P(PeriodicTrapezoidTest, NodesAreUniformOnTheHalfOpenInterval) {
+  const int n = GetParam();
+  const double two_pi = 2.0 * std::numbers::pi;
+  const QuadSet1D quad_set = Trapezoid(n, 0.0, two_pi, true);
+  ASSERT_EQ(quad_set.nodes.Size(), n);
+  ASSERT_EQ(quad_set.weights.Size(), n);
+  EXPECT_EQ(quad_set.n_nodes, static_cast<size_t>(n));
+  for (int k = 0; k < n; k++) {
+    EXPECT_NEAR(quad_set.nodes[k], two_pi * k / n, kExpNearTolerance)
+        << "n=" << n << ", k=" << k;
+  }
+  EXPECT_NEAR(quad_set.nodes[n - 1], two_pi - two_pi / n, kExpNearTolerance);
+}
+
+// All points are interior to the period, so all weights are equal.
+TEST_P(PeriodicTrapezoidTest, WeightsAreEqualAndSumToThePeriod) {
+  const int n = GetParam();
+  const double two_pi = 2.0 * std::numbers::pi;
+  const QuadSet1D quad_set = Trapezoid(n, 0.0, two_pi, true);
+  double sum = 0.0;
+  for (int k = 0; k < n; k++) {
+    EXPECT_NEAR(quad_set.weights[k], two_pi / n, kExpNearTolerance)
+        << "n=" << n << ", k=" << k;
+    sum += quad_set.weights[k];
+  }
+  EXPECT_NEAR(sum, two_pi, kExpNearTolerance);
+}
+
+// n periodic points integrate cos(kx) and sin(kx) exactly for k < n, but alias
+// cos(nx) to the constant 1. Exactness n - 1 is one more than the closed rule
+// with the same number of points.
+TEST_P(PeriodicTrapezoidTest, ExactForTrigonometricPolynomialsBelowN) {
+  const int n = GetParam();
+  const double two_pi = 2.0 * std::numbers::pi;
+  const QuadSet1D quad_set = Trapezoid(n, 0.0, two_pi, true);
+  for (int k = 0; k < n; k++) {
+    const double cos_integral =
+        IntegrateFunction([k](double x) { return std::cos(k * x); }, quad_set);
+    const double sin_integral =
+        IntegrateFunction([k](double x) { return std::sin(k * x); }, quad_set);
+    EXPECT_NEAR(cos_integral, k == 0 ? two_pi : 0.0, 1e-12)
+        << "n=" << n << ", k=" << k;
+    EXPECT_NEAR(sin_integral, 0.0, 1e-12) << "n=" << n << ", k=" << k;
+  }
+  const double aliased =
+      IntegrateFunction([n](double x) { return std::cos(n * x); }, quad_set);
+  EXPECT_NEAR(aliased, two_pi, 1e-12) << "n=" << n;
+}
+
+// Four azimuths, as in the square debugging case: the directions are the
+// axes, so the set is symmetric under x -> -x and y -> -y.
+TEST(Trapezoid, PeriodicFourPointRule) {
+  const double pi = std::numbers::pi;
+  const QuadSet1D quad_set = Trapezoid(4, 0.0, 2.0 * pi, true);
+  const double expected_nodes[] = {0.0, 0.5 * pi, pi, 1.5 * pi};
+  for (int i = 0; i < 4; i++) {
+    EXPECT_NEAR(quad_set.nodes[i], expected_nodes[i], kExpNearTolerance);
+    EXPECT_NEAR(quad_set.weights[i], 0.5 * pi, kExpNearTolerance);
+  }
+}
+
+// Catches a wrong offset or scaling of the periodic spacing.
+TEST(Trapezoid, PeriodicRuleOnAsymmetricInterval) {
+  const QuadSet1D quad_set = Trapezoid(6, 2.0, 5.0, true);
+  ASSERT_EQ(quad_set.nodes.Size(), 6);
+  for (int k = 0; k < 6; k++) {
+    EXPECT_NEAR(quad_set.nodes[k], 2.0 + 0.5 * k, kExpNearTolerance)
+        << "k=" << k;
+    EXPECT_NEAR(quad_set.weights[k], 0.5, kExpNearTolerance) << "k=" << k;
+  }
+}
+
+// =======================================================================
 // Invalid input
 // =======================================================================
 
@@ -203,9 +274,9 @@ TEST(Trapezoid, LinearFunctionOnAsymmetricInterval) {
 #ifndef NDEBUG
 TEST(Trapezoid, FewerThanTwoPointsThrows) {
   QuadSet1D quad_set;
-  EXPECT_THROW(TrapezoidNodesAndWeights(quad_set, 1, -1.0, 1.0), Error);
-  EXPECT_THROW(TrapezoidNodesAndWeights(quad_set, 0, -1.0, 1.0), Error);
-  EXPECT_THROW(TrapezoidNodesAndWeights(quad_set, -3, -1.0, 1.0), Error);
+  EXPECT_THROW(TrapezoidNodesAndWeights(quad_set, 1, -1.0, 1.0, false), Error);
+  EXPECT_THROW(TrapezoidNodesAndWeights(quad_set, 0, -1.0, 1.0, false), Error);
+  EXPECT_THROW(TrapezoidNodesAndWeights(quad_set, -3, -1.0, 1.0, false), Error);
   EXPECT_THROW(Trapezoid(1), Error);
 }
 

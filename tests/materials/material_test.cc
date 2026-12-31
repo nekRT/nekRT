@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "../tests/constants.h"
+#include "regions/region.h"
 #include "utils/input_parameters.h"
 
 namespace nekrt {
@@ -77,34 +78,73 @@ TEST(MaterialsMaterial, GetScatterMomentDistinguishesFromAndTo) {
   EXPECT_NEAR(GetScatterMoment(0, 1, 0, material, 2), 0.3, kExpNearTolerance);
 }
 
-TEST(MaterialsMaterial, BuildMaterialsCopiesCrossSections) {
-  MaterialParams params;
-  params.name = "fuel";
-  params.total_xs = {0.75, 1.5};
-  params.scatter_moments = {0.1, 0.2, 0.3, 0.4};
-
-  const std::vector<Material> materials = BuildMaterials({params});
-
-  ASSERT_EQ(materials.size(), 1);
-  EXPECT_EQ(materials[0].total_xs, params.total_xs);
-  EXPECT_EQ(materials[0].scatter_moments, params.scatter_moments);
+// A material given without nu, fission_xs or chi (a moderator or reflector)
+// does not fission, so it must contribute zero to the fission source.
+TEST(MaterialsMaterial, NonFissileMaterialHasZeroNuSigmaFAndChi) {
+  Material material;
+  material.total_xs = {1.0, 2.0};
+  EXPECT_EQ(GetNuSigmaF(0, material), 0.0);
+  EXPECT_EQ(GetNuSigmaF(1, material), 0.0);
+  EXPECT_EQ(GetChi(0, material), 0.0);
+  EXPECT_EQ(GetChi(1, material), 0.0);
 }
 
-// n_legendre_moments is the number of G x G blocks in scatter_moments.
-TEST(MaterialsMaterial, BuildMaterialsCountsLegendreMoments) {
-  MaterialParams one_group;  // 1 group, 3 moments.
-  one_group.total_xs = {1.0};
-  one_group.scatter_moments = {0.5, 0.1, 0.01};
-  MaterialParams two_groups;  // 2 groups, 1 moment.
-  two_groups.total_xs = {1.0, 2.0};
-  two_groups.scatter_moments = {0.1, 0.2, 0.3, 0.4};
+TEST(MaterialsMaterial, FissileMaterialMultipliesNuBySigmaF) {
+  Material material;
+  material.nu = {2.5, 2.4};
+  material.fission_xs = {0.1, 0.3};
+  material.chis = {0.0, 1.0};
+  EXPECT_NEAR(GetNuSigmaF(0, material), 0.25, kExpNearTolerance);
+  EXPECT_NEAR(GetNuSigmaF(1, material), 0.72, kExpNearTolerance);
+  EXPECT_EQ(GetChi(0, material), 0.0);
+  EXPECT_EQ(GetChi(1, material), 1.0);
+}
 
-  const std::vector<Material> materials =
-      BuildMaterials({one_group, two_groups});
+// IsFissile decides whether the solver needs outer (fission source)
+// iterations, so a material that cannot fission must never report true.
+TEST(MaterialsMaterial, IsFissileIsFalseWithoutFissionData) {
+  Material material;
+  material.total_xs = {1.0, 2.0};
+  EXPECT_FALSE(IsFissile(material));
+}
 
-  ASSERT_EQ(materials.size(), 2);
-  EXPECT_EQ(materials[0].n_legendre_moments, 3);
-  EXPECT_EQ(materials[1].n_legendre_moments, 1);
+// Zero fission cross sections, as given for the non-fissile square debugging
+// case, mean no fission even though nu and chi are set.
+TEST(MaterialsMaterial, IsFissileIsFalseWhenNuSigmaFIsZeroInEveryGroup) {
+  Material material;
+  material.total_xs = {1.0, 2.0};
+  material.nu = {2.5, 2.4};
+  material.fission_xs = {0.0, 0.0};
+  material.chis = {1.0, 0.0};
+  EXPECT_FALSE(IsFissile(material));
+}
+
+// Fission in the last group only: every group must be checked, not just the
+// first.
+TEST(MaterialsMaterial, IsFissileIsTrueWhenOnlyOneGroupFissions) {
+  Material material;
+  material.total_xs = {1.0, 2.0};
+  material.nu = {2.5, 2.4};
+  material.fission_xs = {0.0, 0.1};
+  material.chis = {1.0, 0.0};
+  EXPECT_TRUE(IsFissile(material));
+}
+
+TEST(CreateElementMaterialsTest, MapsEachElementToItsRegionsMaterial) {
+  // Region and material ids are crossed so that mixing them up shows up.
+  const std::vector<Region> regions = {{/*material_id=*/2, /*source_id=*/-1},
+                                       {/*material_id=*/0, /*source_id=*/1},
+                                       {/*material_id=*/1, /*source_id=*/0}};
+  const mfem::Array<int> element_regions({1, 0, 2, 1});
+
+  const mfem::Array<int> element_materials =
+      CreateElementMaterials(element_regions, regions);
+
+  ASSERT_EQ(element_materials.Size(), 4);
+  EXPECT_EQ(element_materials[0], 0);
+  EXPECT_EQ(element_materials[1], 2);
+  EXPECT_EQ(element_materials[2], 1);
+  EXPECT_EQ(element_materials[3], 0);
 }
 
 }  // namespace nekrt

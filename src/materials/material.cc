@@ -3,29 +3,17 @@
 
 #include "materials/material.h"
 
-#include <cstddef>
-#include <vector>
-
-#include "utils/errors.h"
-#include "utils/input_parameters.h"
+#include "regions/region.h"
 
 namespace nekrt {
-
-std::vector<Material> BuildMaterials(
-    const std::vector<MaterialParams>& material_params) {
-  std::vector<Material> materials;
-  materials.reserve(material_params.size());
-
-  for (const MaterialParams& params : material_params) {
-    const std::size_t n_groups = params.total_xs.size();
-    NEKRT_ASSERT(n_groups > 0, "Material '" + params.name + "' has no groups.");
-    Material& material = materials.emplace_back();
-    material.total_xs = params.total_xs;
-    material.scatter_moments = params.scatter_moments;
-    material.n_legendre_moments =
-        static_cast<int>(params.scatter_moments.size() / (n_groups * n_groups));
+mfem::Array<int> CreateElementMaterials(const mfem::Array<int>& element_regions,
+                                        const std::vector<Region>& regions) {
+  mfem::Array<int> element_materials(element_regions.Size());
+  element_materials = -1;
+  for (auto i = 0; i < element_regions.Size(); i++) {
+    auto region_id = element_regions[i];
+    element_materials[i] = regions[region_id].material_id;
   }
-  return materials;
+  return element_materials;
 }
-
 }  // namespace nekrt

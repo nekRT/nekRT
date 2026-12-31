@@ -2,8 +2,8 @@
 // Copyright (c) 2026, Liam Pohlmann
 // Copyright (c) 2026, nekRT
 
-#ifndef NEKRT_UTILS_NUMERICS_H_
-#define NEKRT_UTILS_NUMERICS_H_
+#ifndef NEKRT_MATH_NUMERICS_H_
+#define NEKRT_MATH_NUMERICS_H_
 
 #include <cmath>
 #include <limits>
@@ -43,4 +43,4 @@ inline double RelativeError(const double new_val, const double old_val) {
 }
 }  // namespace nekrt
 
-#endif  // NEKRT_UTILS_NUMERICS_H_
+#endif  // NEKRT_MATH_NUMERICS_H_

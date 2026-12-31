@@ -11,7 +11,6 @@
 #include <fstream>
 #include <initializer_list>
 #include <iterator>
-#include <numbers>
 #include <ryml.hpp>
 #include <ryml_std.hpp>
 #include <string>
@@ -20,6 +19,7 @@
 #include <utility>
 #include <vector>
 
+#include "utils/enums.h"
 #include "utils/errors.h"
 
 namespace nekrt {
@@ -71,7 +71,7 @@ constexpr std::array kBoundaryTypes = {
     Entry<BoundaryType>{"reflective", BoundaryType::Reflective}};
 
 constexpr std::array kOutputFormats = {
-    Entry<OutputFormat>{"vtkhdf", OutputFormat::VTKHDF}};
+    Entry<OutputFormat>{"vtu", OutputFormat::VTU}};
 
 constexpr std::array kExportValues = {
     Entry<ExportValues>{"scalar_flux", ExportValues::ScalarFlux},
@@ -79,9 +79,6 @@ constexpr std::array kExportValues = {
 
 constexpr std::array kSourceTypes = {
     Entry<SourceType>{"volumetric", SourceType::Volumetric}};
-
-constexpr std::array kAngularModels = {
-    Entry<AngularModel>{"discrete_ordinates", AngularModel::DiscreteOrdinates}};
 
 constexpr std::array kSphericalQuadTypes = {Entry<SphericalQuadType>{
     "tensor_product", SphericalQuadType::TensorProduct}};
@@ -203,14 +200,16 @@ void ReadQuadSet(const ryml::ConstNodeRef& node, double min, double max,
                  QuadSetParams& quad) {
   quad.type = ParseEnum(Require(node, {"type"}), kQuadSets);
   Require(node, {"n_directions"}).load(&quad.n_points);
-  NekRTError(quad.n_points == 0, "'n_directions' must be at least 1.");
+  NekRTError(quad.n_points < 1, "'n_directions' must be at least 1.");
+  if (quad.type == QuadSetType::Trapezoid ||
+      quad.type == QuadSetType::GaussLobattoLegendre)
+    NekRTError(quad.n_points < 2,
+               "Closed quadrature sets require at least two points.");
   quad.min = min;
   quad.max = max;
 }
 
 void ReadAngular(const ryml::ConstNodeRef& root, AngularParams& angular) {
-  angular.model =
-      ParseEnum(Require(root, {"angular", "model"}), kAngularModels);
   angular.quad_type =
       ParseEnum(Require(root, {"angular", "type"}), kSphericalQuadTypes);
 
@@ -222,6 +221,7 @@ void ReadAngular(const ryml::ConstNodeRef& root, AngularParams& angular) {
                   angular.polar_quad_set);
       ReadQuadSet(Require(root, {"angular", "azimuthal_quad_set"}), 0.0,
                   2.0 * M_PI, angular.azimuthal_quad_set);
+      angular.azimuthal_quad_set.is_periodic = true;
       break;
   }
 }
@@ -229,7 +229,7 @@ void ReadAngular(const ryml::ConstNodeRef& root, AngularParams& angular) {
 void ReadSpatial(const ryml::ConstNodeRef& root, SpatialParams& spatial) {
   spatial.se_node_placement = ParseEnum(
       Require(root, {"spatial", "node_placement"}), kAllowedSpatialQuad);
-  Require(root, {"spatial", "nodes_per_axis"}).load(&spatial.nodes_per_axis);
+  Require(root, {"spatial", "order"}).load(&spatial.order);
 }
 
 void ReadSourceIter(const ryml::ConstNodeRef& root,
@@ -242,6 +242,8 @@ void ReadSourceIter(const ryml::ConstNodeRef& root,
 
 void ReadSolver(const ryml::ConstNodeRef& root, SolverParams& solver) {
   ReadSourceIter(root, solver.source_iter_params);
+  Require(root, {"solver", "gmres_angular_flux_degree"})
+      .load(&solver.gmres_angular_flux_degree);
 }
 
 void ReadOutput(const ryml::ConstNodeRef& root, OutputParams& output) {
@@ -301,6 +303,9 @@ void ReadMaterials(const ryml::ConstNodeRef& root,
     Require(entry, {"scatter_xs"}).load(&scatter);
     material.scatter_moments =
         FlattenScatter(scatter, material.total_xs.size(), material.name);
+    Require(entry, {"nu"}).load(&material.nu);
+    Require(entry, {"fission_xs"}).load(&material.fission_xs);
+    Require(entry, {"chi"}).load(&material.chis);
   }
 }
 
@@ -483,6 +488,8 @@ void CheckBoundaryParams(const std::vector<BoundaryParams>& boundary_params) {
 
 void CheckMaterialParams(const std::vector<MaterialParams>& material_params) {
   CheckNames("materials", material_params);
+  NekRTError(material_params.size() < 1,
+             "At least one material must be present in simulation.");
 
   for (const MaterialParams& material : material_params) {
     const std::string prefix = "Material '" + material.name + "': ";
@@ -505,6 +512,25 @@ void CheckMaterialParams(const std::vector<MaterialParams>& material_params) {
                                  std::to_string((i / num_groups) % num_groups) +
                                  "][" + std::to_string(i % num_groups) + "]",
                              material.scatter_moments[i]);
+    }
+
+    NekRTError(material.fission_xs.size() != num_groups,
+               prefix +
+                   "fission_xs must have the same number of groups as "
+                   "total_xs.");
+    NekRTError(material.nu.size() != num_groups,
+               prefix + "nu must have the same number of groups as total_xs.");
+    NekRTError(material.chis.size() != num_groups,
+               prefix + "chi must have the same number of groups as total_xs.");
+
+    for (auto group = 0; group < num_groups; group++) {
+      CheckFiniteNonNegative(
+          prefix + "fission_xs[" + std::to_string(group) + "]",
+          material.fission_xs[group]);
+      CheckFiniteNonNegative(prefix + "nu[" + std::to_string(group) + "]",
+                             material.nu[group]);
+      CheckFiniteNonNegative(prefix + "chi[" + std::to_string(group) + "]",
+                             material.chis[group]);
     }
 
     NekRTError(num_groups != material_params.front().total_xs.size(),
@@ -535,11 +561,9 @@ void CheckRegionParams(const std::vector<RegionParams>& region_params) {
 }
 
 void CheckSpatialParams(const SpatialParams& spatial_params) {
-  NekRTError(
-      spatial_params.nodes_per_axis < 2,
-      "`spatial.nodes_per_axis` is " +
-          std::to_string(spatial_params.nodes_per_axis) +
-          ", but at least 2 nodes per axis are required per spectral element.");
+  NekRTError(spatial_params.order < 1,
+             "`spatial.order` is " + std::to_string(spatial_params.order) +
+                 ", but the polynomial order must be at least 1.");
 }
 
 void CheckSolverParams(const SolverParams& solver_params) {
@@ -552,6 +576,8 @@ void CheckSolverParams(const SolverParams& solver_params) {
   NekRTError(source_iter.max_iterations < 1,
              "`solver.source_iterations.max_iterations` must be at "
              "least 1.");
+  NekRTError(solver_params.gmres_angular_flux_degree < 0,
+             "solver.gmres_angular_flux_degree must be at least 0.");
 }
 
 }  // namespace nekrt
