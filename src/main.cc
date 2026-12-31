@@ -186,6 +186,10 @@ int main(int argc, char** argv) {
         input_params.problem_params.run_mode == nekrt::RunMode::KEigenvalue,
         "k-eigenvalue runs are not supported yet.");
 
+    // Without fission there is nothing for the outer iterations to converge.
+    const bool has_fission =
+        std::ranges::any_of(material_bank.materials(), nekrt::IsFissile);
+
     const double source_iter_tol =
         input_params.solver_params.source_iter_params.tolerance;
     const unsigned int max_iterations =
@@ -286,6 +290,8 @@ int main(int argc, char** argv) {
                 simulation_monitor.scatter_source_error > source_iter_tol,
             "Source iterations did not converge in max_iterations.");
       }
+
+      if (!has_fission) break;
 
       // The fission source uses the outer flux, so the outer iterations have
       // converged once the flux stops changing between them.

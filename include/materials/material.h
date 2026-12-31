@@ -89,6 +89,20 @@ inline double GetChi(const int group, const Material& material) {
 }
 
 /**
+ * @brief Whether the material can produce fission neutrons, i.e.
+ * \f$\nu\Sigma_f^g > 0\f$ for some group g.
+ *
+ * @param material Material
+ * @return true if any group has a nonzero nu-fission cross section
+ */
+inline bool IsFissile(const Material& material) {
+  for (std::size_t g = 0; g < material.total_xs.size(); g++) {
+    if (GetNuSigmaF(static_cast<int>(g), material) > 0.0) return true;
+  }
+  return false;
+}
+
+/**
  * @brief Create an array of indices where for the material ID within an
  * element
  *
