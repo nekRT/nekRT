@@ -35,11 +35,11 @@ void ConstructScatterSource(mfem::Vector& scatter_source,
                             const int group, const size_t n, const int degree);
 
 /**
- * @brief Constructs the isotropic fission production term. Since only the chi
- * value changes per energy group, we precompute the values:
+ * @brief Constructs the isotropic fission production on the element-local (L2)
+ * nodes. It is the part of the fission source that is the same for every group:
  *
  * \f[
- * q^g_{fission}[e,j] = \frac{1}{\sqrt{4\pi}} \sum_{g'}
+ * P[e,j] = \frac{1}{\sqrt{4\pi}} \sum_{g'}
  * \nu\Sigma_{f,e}^{g'}\phi^{g'}_{00}[e,j]
  * \f]
  *
@@ -69,13 +69,12 @@ void ConstructFissionProduction(const mfem::BlockVector& flux_moments,
  * element-local (L2) nodes:
  *
  * \f[
- * q^g_{fission}[e,j] = \frac{\chi^g_e}{k_{eff}}\sum_{g'}
- * \nu\Sigma_{f,e}^{g'}\phi^{g'}_{00}[e,j]
+ * q^g_{fission}[e,j] = \frac{\chi^g_e}{k_{eff}} P[e,j]
  * \f]
  *
  * Each element uses the cross sections of its own material, so the source is
- * exact at material interfaces. Note that the terms in the sum have been
- * precomputed using ConstructFissionProduction.
+ * exact at material interfaces. The production P comes from
+ * ConstructFissionProduction().
  *
  * @param fission_production Vector of total fission production
  * @param group Energy group the source is born into

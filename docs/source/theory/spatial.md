@@ -30,6 +30,8 @@ The sources are therefore stored in a second, element-local space with the same 
 
 Because the two spaces share their nodes, moving the flux to the element-local space is a copy with no interpolation error. Each element then applies its own cross sections.
 
-:::{note}
-This page does not cover the expected convergence rates yet.
-:::
+## Convergence
+
+For a smooth solution on a uniform mesh with element size $h$, the $L_2$ error of the flux decreases as $h^{p+1}$ when the order $p$ is odd, but only as $h^p$ when it is even.
+This is a property of the continuous Galerkin method without stabilization, so order 2 converges at the same rate as order 1.
+The flux is often not smooth: its derivatives jump across rays that start at corners, which lowers the rate.

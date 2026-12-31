@@ -172,11 +172,11 @@ The checks are:
 - Names of boundary conditions, materials, sources, and regions must be unique within their block.
   A name starts with a lowercase letter and contains only lowercase letters, digits, and underscores.
 - Cross sections must be finite and greater than or equal to zero.
-  Each material needs at least one energy group and one scattering moment, and all materials must have the same number of energy groups.
+  There must be at least one material. Each material needs at least one energy group and one scattering moment, and all materials must have the same number of energy groups.
 - `nu`, `fission_xs`, and `chi` must have one value per energy group.
 - Each source needs exactly one strength per energy group, and every strength must be finite and greater than or equal to zero.
 - Each region's `material` must be defined in `materials`, and its `source`, if given, must be defined in `sources`.
 - The spatial `order` must be at least 1.
-- Each quadrature set needs at least one direction (`n_directions`).
+- Each quadrature set needs at least one direction (`n_directions`), or at least two if its type is `trapezoid` or `gauss_lobatto_legendre`.
 - The `tolerance` must be greater than zero, and `max_iterations` must be at least 1.
 - `gmres_angular_flux_degree` must be at least 0.

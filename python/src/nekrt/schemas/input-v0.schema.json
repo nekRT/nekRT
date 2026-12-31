@@ -35,7 +35,7 @@
           "enum": ["gauss_legendre", "trapezoid", "gauss_lobatto_legendre"]
         },
         "n_directions": {
-          "description": "The number of directions in the set.",
+          "description": "The number of directions in the set. 'trapezoid' and 'gauss_lobatto_legendre' need at least 2.",
           "type": "integer",
           "minimum": 1
         }
