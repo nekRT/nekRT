@@ -18,10 +18,11 @@ namespace nekrt {
  * @param n_points Number of points desired. Requires at least 2.
  * @param a Integrate from
  * @param b Integrate to
+ * @param is_periodic Rule is periodic on the interval
  * @return QuadSet1D
  */
 QuadSet1D Trapezoid(const int n_points, const double a = -1.0,
-                    const double b = 1.0);
+                    const double b = 1.0, const bool is_periodic = false);
 
 /**
  * @brief Compute and set the nodes and weights of a 1D trapezoid quadrature set
@@ -31,9 +32,11 @@ QuadSet1D Trapezoid(const int n_points, const double a = -1.0,
  * @param n_points Number of points
  * @param a Integrate from
  * @param b Integrate to
+ * @param is_periodic Rule is periodic on the interval
  */
 void TrapezoidNodesAndWeights(QuadSet1D& quad_set, const int n_points,
-                              const double a, const double b);
+                              const double a, const double b,
+                              const bool is_periodic);
 
 }  // namespace nekrt
 

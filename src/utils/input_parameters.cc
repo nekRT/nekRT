@@ -222,6 +222,7 @@ void ReadAngular(const ryml::ConstNodeRef& root, AngularParams& angular) {
                   angular.polar_quad_set);
       ReadQuadSet(Require(root, {"angular", "azimuthal_quad_set"}), 0.0,
                   2.0 * M_PI, angular.azimuthal_quad_set);
+      angular.azimuthal_quad_set.is_periodic = true;
       break;
   }
 }
