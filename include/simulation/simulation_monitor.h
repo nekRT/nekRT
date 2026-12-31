@@ -30,23 +30,6 @@ struct SimulationMonitor {
   double scatter_source_error = std::numeric_limits<double>::infinity();
 };
 
-/**
- * @brief Update the fission source error and current norm.
- *
- * @param new_fission_source_norm
- * @param simulation_monitor
- */
-void UpdateFissionSourceMonitor(const double new_fission_source_norm,
-                                SimulationMonitor& simulation_monitor);
-
-/**
- * @brief Update the scatter source error and norm.
- *
- * @param new_scatter_source_norm
- * @param simulation_monitor
- */
-void UpdateScatterSourceMonitor(const double new_scatter_source_norm,
-                                SimulationMonitor& simulation_monitor);
 }  // namespace nekrt
 
 #endif  // NEKRT_SIMULATION_SIMULATION_MONITOR_H_
