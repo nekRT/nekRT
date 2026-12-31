@@ -99,4 +99,34 @@ TEST(MaterialsMaterial, FissileMaterialMultipliesNuBySigmaF) {
   EXPECT_EQ(GetChi(1, material), 1.0);
 }
 
+// IsFissile decides whether the solver needs outer (fission source)
+// iterations, so a material that cannot fission must never report true.
+TEST(MaterialsMaterial, IsFissileIsFalseWithoutFissionData) {
+  Material material;
+  material.total_xs = {1.0, 2.0};
+  EXPECT_FALSE(IsFissile(material));
+}
+
+// Zero fission cross sections, as given for the non-fissile square debugging
+// case, mean no fission even though nu and chi are set.
+TEST(MaterialsMaterial, IsFissileIsFalseWhenNuSigmaFIsZeroInEveryGroup) {
+  Material material;
+  material.total_xs = {1.0, 2.0};
+  material.nu = {2.5, 2.4};
+  material.fission_xs = {0.0, 0.0};
+  material.chis = {1.0, 0.0};
+  EXPECT_FALSE(IsFissile(material));
+}
+
+// Fission in the last group only: every group must be checked, not just the
+// first.
+TEST(MaterialsMaterial, IsFissileIsTrueWhenOnlyOneGroupFissions) {
+  Material material;
+  material.total_xs = {1.0, 2.0};
+  material.nu = {2.5, 2.4};
+  material.fission_xs = {0.0, 0.1};
+  material.chis = {1.0, 0.0};
+  EXPECT_TRUE(IsFissile(material));
+}
+
 }  // namespace nekrt
