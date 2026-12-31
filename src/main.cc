@@ -310,7 +310,7 @@ int main(int argc, char** argv) {
         nekrt::PrintSourceIterationRow(nekrt::ScatterIterationRow{
             iteration, q_change, simulation_monitor.scatter_source_error});
         nekrt::NekRTError(
-            iteration >= max_iterations &&
+            iteration > max_iterations &&
                 simulation_monitor.scatter_source_error > source_iter_tol,
             "Source iterations did not converge in max_iterations.");
       }
@@ -325,6 +325,7 @@ int main(int argc, char** argv) {
       // The fission source uses the outer flux, so the outer iterations have
       // converged once the flux stops changing between them.
       const double phi_norm = new_angular_flux_moments.Norml2();
+
       simulation_monitor.fission_source_error =
           phi_norm > 0.0 ? new_angular_flux_moments.DistanceTo(
                                outer_angular_flux_moments) /
@@ -332,6 +333,10 @@ int main(int argc, char** argv) {
                          : 0.0;
       summary.has_outer_error = true;
       summary.outer_error = simulation_monitor.fission_source_error;
+      nekrt::NekRTError(
+          summary.outer_iterations > max_iterations &&
+              simulation_monitor.fission_source_error > source_iter_tol,
+          "Fission source did not converge in max_iterations.");
     }
 
     // Write the scalar flux of each group, phi^g = sqrt(4 pi) phi^g_00.
