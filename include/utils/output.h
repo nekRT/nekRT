@@ -106,7 +106,7 @@ void PrintMeshInfo(std::size_t n_nodes, std::size_t n_elements,
 /// One scattering (inner) iteration, printed as a source iteration table row.
 struct ScatterIterationRow {
   unsigned int iteration = 0;   ///< Scattering iteration number.
-  double flux_error = 0.0;      ///< Change in scalar flux since last iteration.
+  double source_change = 0.0;   ///< Change in scalar flux since last iteration.
   double relative_error = 0.0;  ///< flux_error relative to the scalar flux.
 };
 

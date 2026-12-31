@@ -110,7 +110,7 @@ constexpr TableGroup kEigenvalueGroup{"Power Iteration",
 
 constexpr TableGroup kScatterGroup{"Scattering Iteration",
                                    {{{"Iter.", kIterationWidth},
-                                     {"Flux Error", kValueWidth},
+                                     {"Source Change", kValueWidth},
                                      {"Relative Err.", kValueWidth}}}};
 
 constexpr int GroupWidth(const TableGroup& group) {
@@ -161,7 +161,7 @@ std::string FormatEigenvalueCells(const EigenvalueIterationRow& row) {
 std::string FormatScatterCells(const ScatterIterationRow& row) {
   const auto& columns = kScatterGroup.columns;
   return fmt::format("{:>{}}{}{:>{}.6e}{}{:>{}.6e}", row.iteration,
-                     columns[0].width, kColumnGap, row.flux_error,
+                     columns[0].width, kColumnGap, row.source_change,
                      columns[1].width, kColumnGap, row.relative_error,
                      columns[2].width);
 }
