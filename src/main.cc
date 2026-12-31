@@ -119,6 +119,8 @@ int main(int argc, char** argv) {
     BlockVector old_source_moments(source_offsets);
     BlockVector new_source_moments(source_offsets);
 
+    new_source_moments = 0.0;
+
     // Create angular flux moments
     int n_flux_moments =
         input_params.solver_params.gmres_angular_flux_degree + 1;
@@ -130,6 +132,8 @@ int main(int argc, char** argv) {
     BlockVector old_angular_flux_moments(angular_flux_offsets);
     BlockVector outer_angular_flux_moments(angular_flux_offsets);
     BlockVector new_angular_flux_moments(angular_flux_offsets);
+
+    new_angular_flux_moments = 0.0;
 
     // initialize zeroth flux moments to 1.0 for k-eigenvalue simulations
     if (input_params.problem_params.run_mode == nekrt::RunMode::KEigenvalue) {
@@ -232,7 +236,8 @@ int main(int argc, char** argv) {
         new_angular_flux_moments = 0.0;
 
         for (auto g = 0; g < n_groups; g++) {
-          ind_source.MakeRef(ind_sources.GetBlock(g), 0);
+          ind_source.MakeRef(ind_sources.GetBlock(g), 0,
+                             ind_sources.BlockSize(g));
           PWConstCoefficient total_xs_coeff(nekrt::GetTotalXSByAttribute(
               mesh, element_regions, regions, material_bank, g));
           nekrt::ConstructFissionSource(
