@@ -335,10 +335,10 @@ int main(int argc, char** argv) {
           summary.outer_iterations >= max_iterations &&
               simulation_monitor.fission_source_error > source_iter_tol,
           "Fission source did not converge in max_iterations.");
-      nekrt::ConstructFissionProduction(new_angular_flux_moments,
-                                        *se_space.element_restriction(),
-                                        n_flux_moments, element_materials,
-                                        material_bank, phi00, fission_source);
+      nekrt::ConstructFissionProduction(
+          new_angular_flux_moments, *se_space.element_restriction(),
+          n_flux_moments, element_materials, material_bank, phi00,
+          fission_production);
     }
 
     // Write the scalar flux of each group, phi^g = sqrt(4 pi) phi^g_00.
