@@ -10,9 +10,7 @@
 
 #include "../tests/constants.h"
 #include "helpers.h"
-#include "math/numerics.h"
 #include "quadrature/quadrature.h"
-#include "utils/errors.h"
 
 namespace nekrt {
 
@@ -96,7 +94,7 @@ TEST_P(TrapezoidTest, TrapezoidMatchesInPlaceFunction) {
   const int n = GetParam();
   const QuadSet1D quad_set = Trapezoid(n);
   QuadSet1D expected;
-  TrapezoidNodesAndWeights(expected, n, -1.0, 1.0);
+  TrapezoidNodesAndWeights(expected, n, -1.0, 1.0, false);
   ASSERT_EQ(quad_set.nodes.Size(), n);
   ASSERT_EQ(quad_set.weights.Size(), n);
   for (int i = 0; i < n; i++) {
@@ -112,7 +110,7 @@ TEST_P(TrapezoidTest, InPlaceFunctionOverwritesExistingSet) {
   const QuadSet1D expected = Trapezoid(n);
 
   QuadSet1D reused = Trapezoid(n + 3);
-  TrapezoidNodesAndWeights(reused, n, -1.0, 1.0);
+  TrapezoidNodesAndWeights(reused, n, -1.0, 1.0, false);
 
   ASSERT_EQ(reused.nodes.Size(), n);
   ASSERT_EQ(reused.weights.Size(), n);
@@ -161,9 +159,9 @@ TEST(Trapezoid, FivePointRule) {
 // The azimuthal quadrature set lives on [0, 2*pi].
 TEST(Trapezoid, AzimuthalIntervalEndpointsAndWeightSum) {
   const double two_pi = 2.0 * std::numbers::pi;
-  const QuadSet1D quad_set = Trapezoid(9, 0.0, two_pi);
+  const QuadSet1D quad_set = Trapezoid(9, 0.0, two_pi, true);
   EXPECT_EQ(quad_set.nodes[0], 0.0);
-  EXPECT_NEAR(quad_set.nodes[8], two_pi, kExpNearTolerance);
+  EXPECT_TRUE(quad_set.nodes[8] < two_pi);
   double sum = 0.0;
   for (int i = 0; i < 9; i++) sum += quad_set.weights[i];
   EXPECT_NEAR(sum, two_pi, kExpNearTolerance);
