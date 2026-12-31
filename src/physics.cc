@@ -81,7 +81,7 @@ void ConstructIndependentSource(const int n_groups,
       const Source& source = ind_sources[id];
       NEKRT_ASSERT(source.type == SourceType::Volumetric,
                    "Only isotropic volumetric sources are supported in "
-                   "ConstructIntependentSource.");
+                   "ConstructIndependentSource.");
       for (auto i = 0; i < nodes_per_element; i++) {
         const auto j = e * nodes_per_element + i;
         group_sources[j] = source.strengths[g] * kOneOnFourPi;
