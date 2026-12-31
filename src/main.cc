@@ -249,12 +249,9 @@ int main(int argc, char** argv) {
             total_source.Add(1.0, ind_source);
 
             const double azim_angle =
-                angular_quad_set
-                    .first_axis_nodes[n %
-                                      angular_quad_set.first_axis_nodes.Size()];
+                nekrt::GetAzimuthValue(n, angular_quad_set);
             const double polar_cosine =
-                angular_quad_set.second_axis_nodes
-                    [n / angular_quad_set.first_axis_nodes.Size()];
+                nekrt::GetPolarCosineValue(n, angular_quad_set);
             mfem::Vector ordinate_cartesian =
                 nekrt::PolarToRectangular(azim_angle, std::acos(polar_cosine));
             ordinate_cartesian.SetSize(mesh.Dimension());
