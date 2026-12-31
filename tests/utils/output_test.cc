@@ -223,4 +223,19 @@ TEST(UtilsOutput, PrintSourceIterationRow) {
             FormatSourceIterationRow(eigenvalue, scatter));
 }
 
+// The end-of-run sections only report values, so only check that they print.
+TEST(UtilsOutput, PrintExport) {
+  testing::internal::CaptureStdout();
+  PrintExport(ExportInfo{});
+  EXPECT_NE(testing::internal::GetCapturedStdout().find("EXPORT"),
+            std::string::npos);
+}
+
+TEST(UtilsOutput, PrintRunSummary) {
+  testing::internal::CaptureStdout();
+  PrintRunSummary(RunSummary{});
+  EXPECT_NE(testing::internal::GetCapturedStdout().find("RUN SUMMARY"),
+            std::string::npos);
+}
+
 }  // namespace nekrt

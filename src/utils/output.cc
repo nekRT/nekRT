@@ -5,6 +5,7 @@
 
 #include <fmt/chrono.h>
 #include <fmt/core.h>
+#include <fmt/ranges.h>
 #include <unistd.h>
 
 #include <array>
@@ -180,6 +181,29 @@ std::string JoinGroups(const std::vector<std::string>& groups) {
   return line;
 }
 
+// Names as written in the input file.
+std::string_view RunModeName(const RunMode run_mode) {
+  switch (run_mode) {
+    case RunMode::FixedSource:
+      return "fixed_source";
+    case RunMode::KEigenvalue:
+      return "k_eigenvalue";
+  }
+  return "unknown";
+}
+
+std::string_view OutputFormatName(const OutputFormat format) {
+  switch (format) {
+    case OutputFormat::VTU:
+      return "vtu";
+  }
+  return "unknown";
+}
+
+std::string FormatSeconds(const double seconds) {
+  return fmt::format("{:.3f} s", seconds);
+}
+
 }  // namespace
 
 RunInfo GetRunInfo() { return {CurrentDateTime(), Hostname()}; }
@@ -296,6 +320,57 @@ void PrintSourceIterationRow(const ScatterIterationRow& scatter) {
 void PrintSourceIterationRow(const EigenvalueIterationRow& eigenvalue,
                              const ScatterIterationRow& scatter) {
   fmt::print("{}", FormatSourceIterationRow(eigenvalue, scatter));
+}
+
+std::string FormatExport(const ExportInfo& export_info) {
+  std::string section = FormatBanner("EXPORT");
+  section += '\n';
+  section += FormatField("Format", OutputFormatName(export_info.format));
+  section += FormatField("Directory", export_info.directory);
+  section += FormatField(
+      "Fields", fmt::format("{}", fmt::join(export_info.fields, ", ")));
+  return section;
+}
+
+void PrintExport(const ExportInfo& export_info) {
+  fmt::print("{}", FormatExport(export_info));
+}
+
+std::string FormatRunSummary(const RunSummary& summary) {
+  std::string section = FormatBanner("RUN SUMMARY");
+  section += '\n';
+  section += FormatField("Run Mode", RunModeName(summary.run_mode));
+  section +=
+      FormatField("Outer Iter.", fmt::to_string(summary.outer_iterations));
+  section +=
+      FormatField("Scatter Iter.", fmt::format("{} total, {} max per outer",
+                                               summary.scatter_iterations,
+                                               summary.max_scatter_iterations));
+  section += FormatField(
+      "Scatter Error", fmt::format("{:.6e} (tol {:.6e})", summary.scatter_error,
+                                   summary.tolerance));
+  section += FormatField(
+      "Outer Error", summary.has_outer_error
+                         ? fmt::format("{:.6e} (tol {:.6e})",
+                                       summary.outer_error, summary.tolerance)
+                         : std::string("none (no fission)"));
+  section +=
+      FormatField("Transport Solves", fmt::to_string(summary.transport_solves));
+  section +=
+      FormatField("GMRES Iter.", fmt::format("{} total, {} max per solve",
+                                             summary.gmres_iterations,
+                                             summary.max_gmres_iterations));
+  section += FormatField("Setup Time", FormatSeconds(summary.setup_time));
+  section +=
+      FormatField("Iteration Time", FormatSeconds(summary.iteration_time));
+  section += FormatField("Output Time", FormatSeconds(summary.output_time));
+  section += FormatField("Total Time", FormatSeconds(summary.total_time));
+  section += '\n';
+  return section;
+}
+
+void PrintRunSummary(const RunSummary& summary) {
+  fmt::print("{}", FormatRunSummary(summary));
 }
 
 }  // namespace nekrt

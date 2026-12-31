@@ -4,6 +4,8 @@
 #include <fmt/core.h>
 #include <fmt/format.h>
 
+#include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <filesystem>
 #include <iostream>
@@ -31,12 +33,23 @@
 
 using namespace mfem;
 
+namespace {
+
+// Wall seconds between two steady_clock time points.
+double Seconds(const std::chrono::steady_clock::time_point start,
+               const std::chrono::steady_clock::time_point end) {
+  return std::chrono::duration<double>(end - start).count();
+}
+
+}  // namespace
+
 int main(int argc, char** argv) {
   if (argc < 2) {
     std::cerr << "Usage: " << argv[0] << " <input_file_name>\n";
     return 1;
   }
 
+  const auto run_start = std::chrono::steady_clock::now();
   nekrt::PrintHeader();
 
   const std::string input_filename = argv[1];
@@ -195,6 +208,12 @@ int main(int argc, char** argv) {
     const unsigned int max_iterations =
         input_params.solver_params.source_iter_params.max_iterations;
 
+    nekrt::RunSummary summary;
+    summary.run_mode = input_params.problem_params.run_mode;
+    summary.tolerance = source_iter_tol;
+
+    const auto iteration_start = std::chrono::steady_clock::now();
+
     while (simulation_monitor.fission_source_error > source_iter_tol) {
       outer_angular_flux_moments = new_angular_flux_moments;
       simulation_monitor.scatter_source_error =
@@ -264,6 +283,10 @@ int main(int argc, char** argv) {
             gmres.SetOperator(A.SpMat());
             gmres.Mult(rhs, psi);
             nekrt::NekRTError(!gmres.GetConverged(), "GMRES did not converge.");
+            summary.transport_solves++;
+            summary.gmres_iterations += gmres.GetNumIterations();
+            summary.max_gmres_iterations = std::max(
+                summary.max_gmres_iterations, gmres.GetNumIterations());
 
             nekrt::UpdateFluxMoments(
                 new_angular_flux_moments, n, g, spherical_harmonics,
@@ -277,6 +300,7 @@ int main(int argc, char** argv) {
           }
         }
         iteration++;
+        summary.scatter_iterations++;
         const double q_change =
             new_source_moments.DistanceTo(old_source_moments);
         const double q_norm = new_source_moments.Norml2();
@@ -291,6 +315,11 @@ int main(int argc, char** argv) {
             "Source iterations did not converge in max_iterations.");
       }
 
+      summary.outer_iterations++;
+      summary.max_scatter_iterations =
+          std::max(summary.max_scatter_iterations, iteration);
+      summary.scatter_error = simulation_monitor.scatter_source_error;
+
       if (!has_fission) break;
 
       // The fission source uses the outer flux, so the outer iterations have
@@ -301,16 +330,24 @@ int main(int argc, char** argv) {
                                outer_angular_flux_moments) /
                                phi_norm
                          : 0.0;
+      summary.has_outer_error = true;
+      summary.outer_error = simulation_monitor.fission_source_error;
     }
 
     // Write the scalar flux of each group, phi^g = sqrt(4 pi) phi^g_00.
-    ParaViewDataCollection paraview(input_params.problem_params.name, &mesh);
-    paraview.SetPrefixPath(
-        (std::filesystem::path(input_filename).parent_path() / "output")
-            .string());
+    const auto output_start = std::chrono::steady_clock::now();
+    const std::string& problem_name = input_params.problem_params.name;
+    const std::filesystem::path output_prefix =
+        std::filesystem::path(input_filename).parent_path() / "output";
+    ParaViewDataCollection paraview(problem_name, &mesh);
+    paraview.SetPrefixPath(output_prefix.string());
     paraview.SetLevelsOfDetail(input_params.spatial_params.order);
     paraview.SetHighOrderOutput(true);
     paraview.SetDataFormat(VTKFormat::BINARY);
+
+    nekrt::ExportInfo export_info;
+    export_info.format = input_params.output_params.output_format;
+    export_info.directory = (output_prefix / problem_name).string();
 
     // The grid functions must outlive Save().
     std::vector<std::unique_ptr<GridFunction>> scalar_flux;
@@ -320,14 +357,28 @@ int main(int argc, char** argv) {
       phi00_g *= std::sqrt(nekrt::kFourPi);
       scalar_flux.push_back(std::make_unique<GridFunction>(&se_space.h1_space(),
                                                            phi00_g.GetData()));
-      paraview.RegisterField(fmt::format("scalar_flux_g{}", g),
+      export_info.fields.push_back(fmt::format("scalar_flux_g{}", g));
+      paraview.RegisterField(export_info.fields.back(),
                              scalar_flux.back().get());
     }
+    nekrt::PrintExport(export_info);
     paraview.SetCycle(0);
     paraview.SetTime(0.0);
     paraview.Save();
     nekrt::NekRTError(paraview.Error() != DataCollection::NO_ERROR,
                       "Failed to write VTU output.");
+    fmt::print(
+        "{}\n",
+        nekrt::FormatField(
+            "Wrote",
+            (output_prefix / problem_name / (problem_name + ".pvd")).string()));
+
+    const auto run_end = std::chrono::steady_clock::now();
+    summary.setup_time = Seconds(run_start, iteration_start);
+    summary.iteration_time = Seconds(iteration_start, output_start);
+    summary.output_time = Seconds(output_start, run_end);
+    summary.total_time = Seconds(run_start, run_end);
+    nekrt::PrintRunSummary(summary);
 
   } catch (const nekrt::Error& e) {
     std::cerr << "Error: " << e.what() << '\n';
