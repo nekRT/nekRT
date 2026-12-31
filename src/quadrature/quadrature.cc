@@ -17,7 +17,8 @@ QuadSet1D Create1DQuadSet(const QuadSetParams& quad_set_params) {
   switch (quad_set_params.type) {
     case QuadSetType::Trapezoid:
       return Trapezoid(static_cast<int>(quad_set_params.n_points),
-                       quad_set_params.min, quad_set_params.max);
+                       quad_set_params.min, quad_set_params.max,
+                       quad_set_params.is_periodic);
     case QuadSetType::GaussLegendre:
       NekRTError(!(DoubleEqual(quad_set_params.min, -1.0) &&
                    DoubleEqual(quad_set_params.max, 1.0)),
