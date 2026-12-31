@@ -71,12 +71,11 @@ void ConstructFissionSource(const mfem::BlockVector& flux_moments,
 /**
  * @brief Construct the block vector of independent sources for each element.
  *
- * @param n_groups Number of energy grouops
+ * @param n_groups Number of energy groups
  * @param element_ind_sources Array of independent source indices for each
  element
- * @param ind_sources Vector of sources in simulation
+ * @param ind_sources Vector of independent sources in simulation
  * @param ind_source_vector Block vector to be modified
- * @todo Parameter name choices are muddy. These should be cleaned up.
  */
 void ConstructIndependentSource(const int n_groups,
                                 const mfem::Array<int>& element_ind_sources,
