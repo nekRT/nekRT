@@ -7,4 +7,6 @@ A scattering ratio ($\Sigma_s/\Sigma_t$) was specified as 2/3, with a total macr
 From here, a macroscopic scattering cross section was determined to be 1/2.
 
 ## How to Run
-WIP
+This example can't be run yet.
+The model uses quarter symmetry, which needs reflective boundaries, and nekRT only supports vacuum boundaries for now.
+Running it stops with "Reflective boundaries are not supported yet."

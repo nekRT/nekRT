@@ -74,8 +74,8 @@ struct MaterialParams {
   /// *increasing* energy group.
   std::vector<double> fission_xs;
 
-  /// \f$\xi\f$ fraction of the number of neutrons born into an energy group.
-  /// Values are stored as a vector in *increasing* energy group.
+  /// \f$\chi\f$, the fraction of the number of neutrons born into an energy
+  /// group. Values are stored as a vector in *increasing* energy group.
   std::vector<double> chis;
 };
 
@@ -90,7 +90,8 @@ struct SourceParams {
   /// @brief Kind of source
   SourceType type = SourceType::Volumetric;
 
-  /// @brief Isotropic source strength per group in n/cm^3/s/str
+  /// @brief Isotropic source strength per group in n/cm^3/s, integrated over
+  /// all angles
   std::vector<double> strengths;
 };
 
@@ -160,8 +161,8 @@ struct SolverParams {
   /// @brief Source iteration parameters
   SourceIterParams source_iter_params;
 
-  /// @brief Degree of angular flux moments to use to make an initial for a
-  /// GMRES solve.
+  /// @brief Degree of angular flux moments to use to make an initial guess
+  /// for a GMRES solve. Not used for that yet: solves start from zero.
   int gmres_angular_flux_degree;
 };
 

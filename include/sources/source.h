@@ -20,8 +20,8 @@ struct Source {
   /// @brief Type of source.
   SourceType type = SourceType::Volumetric;
 
-  /// @brief Isotropic source strength per group in n/cm^3/s/str, ordered
-  /// lowest energy to highest.
+  /// @brief Isotropic source strength per group in n/cm^3/s, integrated over
+  /// all angles, ordered lowest energy to highest.
   std::vector<double> strengths;
 };
 
@@ -36,12 +36,12 @@ std::vector<Source> BuildSources(
     const std::vector<SourceParams>& source_params);
 
 /**
- * @brief Create an array of indices where for the independent source ID within
- * an element
+ * @brief Creates an array mapping each element to the ID of its independent
+ * source, or -1 if its region is source-free.
  *
  * @param element_regions Array of regions for each element
  * @param regions Regions in simulation
- * @return mfem::Array<int>
+ * @return Source index of each element, the same size as `element_regions`.
  */
 mfem::Array<int> CreateElementSources(const mfem::Array<int>& element_regions,
                                       const std::vector<Region>& regions);

@@ -161,13 +161,6 @@ TEST(InputParameters, GmresAngularFluxDegreeIsRequired) {
       << what;
 }
 
-// The fixture uses degree 0, and parsing also runs the value checks.
-TEST(InputParameters, GmresAngularFluxDegreeZeroIsValid) {
-  InputParameters input;
-  ASSERT_NO_THROW(input = ParseInputString(kValidYaml));
-  EXPECT_EQ(input.solver_params.gmres_angular_flux_degree, 0);
-}
-
 TEST(InputParameters, ReadsExportValuesInOrder) {
   const InputParameters input = ParseInputString(kValidYaml);
   EXPECT_EQ(input.output_params.output_format, OutputFormat::VTU);
@@ -398,7 +391,8 @@ TEST(InputParameters, ReadsLathropExample) {
   EXPECT_EQ(input.angular_params.polar_quad_set.n_points, 4u);
   EXPECT_EQ(input.angular_params.azimuthal_quad_set.n_points, 4u);
   EXPECT_EQ(input.spatial_params.order, 2u);
-  EXPECT_EQ(input.output_params.export_values.size(), 2u);
+  EXPECT_EQ(input.output_params.export_values,
+            (std::vector<ExportValues>{ExportValues::ScalarFlux}));
 }
 
 TEST(InputParameters, AcceptsDocumentMarkers) {

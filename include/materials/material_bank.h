@@ -10,6 +10,11 @@
 #include "utils/input_parameters.h"
 
 namespace nekrt {
+/**
+ * @brief Holds every material in the simulation, along with the quantities that
+ * depend on all of them, such as the number of energy groups. A material's
+ * index in the bank is its ID.
+ */
 class MaterialBank {
  public:
   /**

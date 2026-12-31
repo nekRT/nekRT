@@ -46,7 +46,7 @@ in `tests/CMakeLists.txt`.
 - `main` is the integration branch. Pull requests target `main`.
 - Create a feature branch off `main`, open a PR, and fill in
   `.github/pull_request_template.md`.
-- CI runs the build and tests (`ci.yml`), clang-format and clang-tidy checks
+- CI runs the build and tests (`build_and_test.yml`), clang-format and clang-tidy checks
   (`format-check.yml`), the docs build (`docs.yml`), and an automatic Claude
   review (`claude-code-review.yml`).
 

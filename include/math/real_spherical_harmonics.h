@@ -23,6 +23,17 @@ inline size_t RSHFlatIndex(const int degree, const int order) {
   return order + degree + degree * degree;
 }
 
+/**
+ * @brief Orthonormal real spherical harmonics \f$Y_{lm}\f$ evaluated at every
+ * ordinate of a spherical quadrature set.
+ *
+ * They include the Condon-Shortley phase, and use \f$\cos(m\varphi)\f$ for
+ * \f$m>0\f$ and \f$\sin(|m|\varphi)\f$ for \f$m<0\f$, where \f$\varphi\f$ is
+ * the azimuthal angle. Harmonics are ordered by RSHFlatIndex().
+ *
+ * @note This keeps a reference to the quadrature set, so the set must outlive
+ * this object.
+ */
 class RealSphericalHarmonics {
  public:
   /**
@@ -90,6 +101,11 @@ class RealSphericalHarmonics {
    */
   mfem::Vector GetMomentContribution(const mfem::Vector& vals, const size_t n);
 
+  /**
+   * @brief Get the maximum spherical harmonics degree.
+   *
+   * @return int
+   */
   int degree() const { return degree_; }
 
  private:

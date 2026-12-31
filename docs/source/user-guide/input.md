@@ -42,6 +42,10 @@ The `name` field in the boundary condition **must** match the prefix-free name i
 For example, if the mesh contains a group named `boundary:reflector`, the name in the block must be `reflector`.
 Every boundary element in the mesh must belong to one of the listed boundaries.
 
+:::{note}
+Only `vacuum` boundaries can be run for now. An input file with a `reflective` boundary is read, but the run stops with an error.
+:::
+
 ```{schema-block} boundary_conditions
 ```
 
@@ -59,6 +63,13 @@ Three nested arrays must be given and are indexed as `[Legendre moment number][f
 
 Note that all cross section values must be given in 1/cm!
 
+Every material must also give its fission data, with one value per energy group in the same group order:
+1. `nu` - The average number of neutrons born per fission, $\nu$.
+2. `fission_xs` - The fission cross section, $\Sigma_f$.
+3. `chi` - The fraction of fission neutrons born into each group, $\chi$.
+
+For a material that does not fission, set all three to zeros.
+
 % TODO(you): prose (a {dropdown} suits the scattering moment layout)
 
 ```{schema-block} materials
@@ -69,6 +80,9 @@ Note that all cross section values must be given in 1/cm!
 The `sources` block is *optional* and contains information about any independent sources in the simulation.
 Note that any impinging sources, such as a beamline on a surface, must be handled by the `boundary_conditions` block.
 The `sources` block is reserved for within-volume sources, such as volumetric and point sources.
+
+The `strength` of a source is the *total* over all angles in each energy group, in n/cm³/s.
+nekRT divides it by $4\pi$ to get the isotropic angular source, so do not give it per steradian.
 
 ```{schema-block} sources
 ```
@@ -114,7 +128,9 @@ For now, only the Gauss-Lobatto-Legendre set is available, but users can set the
 ## Solver
 
 The `solver` block holds settings specifically for the numerical solver, notably for source iterations in both k-eigenvalue and fixed-source run modes.
-
+It includes:
+1. `gmres_angular_flux_degree` - The spherical harmonics degree of the angular flux moments that are stored. They are meant to supply the initial guess of each GMRES solve, but are not used for that yet: every solve starts from zero. Use `0` to store only the scalar flux.
+2. `source_iterations` - The relative `tolerance` and the `max_iterations` of the source iterations. The run stops with an error if they do not converge. See [](../theory/solvers.md) for how convergence is measured.
 
 ```{schema-block} solver
 ```
@@ -124,6 +140,14 @@ The `solver` block holds settings specifically for the numerical solver, notably
 
 The `output` block has users specify the output file format, along with the information desired.
 All values expected in the output must be included in the `export_values` array item in the block.
+
+The results are written to `output/<problem name>/` in the directory of the *input file*.
+Open `<problem name>.pvd` in ParaView to view them.
+The scalar flux of energy group `g` is named `scalar_flux_g<g>`, counting from zero.
+
+:::{note}
+Only `scalar_flux` can be exported for now. An input file that lists `angular_flux` is read, but the run stops with an error.
+:::
 
 ```{schema-block} output
 ```
@@ -149,8 +173,10 @@ The checks are:
   A name starts with a lowercase letter and contains only lowercase letters, digits, and underscores.
 - Cross sections must be finite and greater than or equal to zero.
   Each material needs at least one energy group and one scattering moment, and all materials must have the same number of energy groups.
+- `nu`, `fission_xs`, and `chi` must have one value per energy group.
 - Each source needs exactly one strength per energy group, and every strength must be finite and greater than or equal to zero.
 - Each region's `material` must be defined in `materials`, and its `source`, if given, must be defined in `sources`.
 - The spatial `order` must be at least 1.
 - Each quadrature set needs at least one direction (`n_directions`).
 - The `tolerance` must be greater than zero, and `max_iterations` must be at least 1.
+- `gmres_angular_flux_degree` must be at least 0.

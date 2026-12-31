@@ -31,8 +31,8 @@ struct Material {
   /// Group-wise fission cross sections in 1/cm
   std::vector<double> fission_xs;
 
-  /// \f$\xi\f$ fraction of the number of neutrons born into an energy group.
-  /// Values are stored as a vector in *increasing* energy group.
+  /// \f$\chi\f$, the fraction of the number of neutrons born into an energy
+  /// group. Values are stored as a vector in *increasing* energy group.
   std::vector<double> chis;
 
   /// @brief Number of Legendre moments in scattering matrix.
@@ -103,12 +103,11 @@ inline bool IsFissile(const Material& material) {
 }
 
 /**
- * @brief Create an array of indices where for the material ID within an
- * element
+ * @brief Creates an array mapping each element to the ID of its material.
  *
  * @param element_regions Array of regions for each element
  * @param regions Regions in simulation
- * @return mfem::Array<int>
+ * @return Material index of each element, the same size as `element_regions`.
  */
 mfem::Array<int> CreateElementMaterials(const mfem::Array<int>& element_regions,
                                         const std::vector<Region>& regions);
