@@ -407,6 +407,21 @@ TEST(Create1DQuadSet, UnsupportedTypeThrows) {
       Error);
 }
 
+// The periodic flag set by the input reader must reach the Trapezoid rule.
+TEST(Create1DQuadSet, ForwardsPeriodicFlagToTrapezoid) {
+  QuadSetParams params = MakeParams(QuadSetType::Trapezoid, 4, 0.0, kTwoPi);
+  params.is_periodic = true;
+  const QuadSet1D quad_set = Create1DQuadSet(params);
+  const QuadSet1D expected = Trapezoid(4, 0.0, kTwoPi, true);
+  ASSERT_EQ(quad_set.nodes.Size(), 4);
+  ASSERT_EQ(quad_set.weights.Size(), 4);
+  for (int i = 0; i < 4; i++) {
+    EXPECT_EQ(quad_set.nodes[i], expected.nodes[i]) << "i=" << i;
+    EXPECT_EQ(quad_set.weights[i], expected.weights[i]) << "i=" << i;
+  }
+  EXPECT_LT(quad_set.nodes[3], kTwoPi - 1.0);
+}
+
 // =======================================================================
 // SphericalQuadSet
 //
@@ -740,6 +755,63 @@ TEST(SphericalQuadSet, AzimuthalSetNotOnZeroToTwoPiThrows) {
   params.azimuthal_quad_set.min = 0.0;
   params.azimuthal_quad_set.max = std::numbers::pi;
   EXPECT_THROW(SphericalQuadSet(params), Error);
+}
+
+// -----------------------------------------------------------------------
+// Symmetry of a periodic azimuthal set
+// -----------------------------------------------------------------------
+
+// Four periodic azimuths put the directions on the x and y axes. Every
+// ordinate's mirror images in x and in y must then be in the set with the same
+// weight, and no direction may appear twice. This is the property that makes
+// the flux of a symmetric problem symmetric.
+TEST(SphericalQuadSet, PeriodicAzimuthalSetIsMirrorSymmetric) {
+  AngularParams params = MakeAngularParams(
+      {QuadSetType::GaussLegendre, QuadSetType::Trapezoid, 2, 4});
+  params.azimuthal_quad_set.is_periodic = true;
+  const QuadSet2D quad_set = SphericalQuadSet(params);
+  ASSERT_EQ(quad_set.n_nodes, 8u);
+
+  std::vector<mfem::Vector> directions;
+  double weight_sum = 0.0;
+  for (size_t n = 0; n < quad_set.n_nodes; n++) {
+    const double theta = GetAzimuthValue(n, quad_set);
+    const double mu = GetPolarCosineValue(n, quad_set);
+    const double s = std::sqrt(1.0 - mu * mu);
+    mfem::Vector omega(3);
+    omega[0] = s * std::cos(theta);
+    omega[1] = s * std::sin(theta);
+    omega[2] = mu;
+    directions.push_back(omega);
+    weight_sum += quad_set.weights[n];
+  }
+  EXPECT_NEAR(weight_sum, 4.0 * std::numbers::pi, kExpNearTolerance);
+
+  // Index of the ordinate in direction (sx Omega_x, sy Omega_y, Omega_z) of
+  // ordinate n, or -1 if there is none.
+  const auto find_mirror = [&](const size_t n, const double sx,
+                               const double sy) {
+    for (size_t m = 0; m < directions.size(); m++) {
+      if (std::abs(directions[m][0] - sx * directions[n][0]) < 1e-12 &&
+          std::abs(directions[m][1] - sy * directions[n][1]) < 1e-12 &&
+          std::abs(directions[m][2] - directions[n][2]) < 1e-12) {
+        return static_cast<int>(m);
+      }
+    }
+    return -1;
+  };
+
+  for (size_t n = 0; n < quad_set.n_nodes; n++) {
+    EXPECT_EQ(find_mirror(n, 1.0, 1.0), static_cast<int>(n))
+        << "ordinate " << n << " is duplicated";
+    for (const auto& [sx, sy] : {std::pair{-1.0, 1.0}, std::pair{1.0, -1.0}}) {
+      const int m = find_mirror(n, sx, sy);
+      ASSERT_GE(m, 0) << "no mirror of ordinate " << n << " in (" << sx << ", "
+                      << sy << ")";
+      EXPECT_NEAR(quad_set.weights[m], quad_set.weights[n], kExpNearTolerance)
+          << "n=" << n << " m=" << m;
+    }
+  }
 }
 
 }  // namespace nekrt

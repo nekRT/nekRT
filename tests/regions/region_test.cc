@@ -10,6 +10,7 @@
 #include <unordered_map>
 #include <vector>
 
+#include "materials/material_bank.h"
 #include "utils/errors.h"
 #include "utils/input_parameters.h"
 
@@ -98,6 +99,119 @@ TEST(CreateElementRegionsTest, UnlistedAttributeThrows) {
   const std::unordered_map<std::string, int> region_ids = {{"fuel", 0}};
 
   EXPECT_THROW(CreateElementRegions(region_ids, mesh), Error);
+}
+
+// =======================================================================
+// two_squares.msh: the unit squares [0, 1] x [0, 1] (physical surface
+// "region:left_region", attribute 9) and [1, 2] x [0, 1]
+// ("region:right_region", attribute 10). No attribute equals an element
+// number, so a table indexed by element instead of attribute shows up.
+// =======================================================================
+
+constexpr int kLeftAttribute = 9;
+constexpr int kRightAttribute = 10;
+constexpr int kNumGroups = 2;
+
+const std::unordered_map<std::string, int> kTwoSquaresRegionIds = {
+    {"left_region", 0}, {"right_region", 1}};
+
+mfem::Mesh TwoSquaresMesh() {
+  return mfem::Mesh::LoadFromFile(TEST_DIR "/mesh/two_squares.msh");
+}
+
+// Region ids and material ids are crossed (left region -> material 1, right
+// region -> material 0) so that mixing them up shows up.
+const std::vector<Region> kTwoSquaresRegions = {{1, -1}, {0, -1}};
+
+// Two groups; every material and group has a different total cross section.
+MaterialBank TwoGroupMaterials() {
+  MaterialParams a;
+  a.name = "a";
+  a.total_xs = {1.0, 2.0};
+  a.scatter_moments = {0.1, 0.2, 0.3, 0.4};
+  MaterialParams b;
+  b.name = "b";
+  b.total_xs = {5.0, 7.0};
+  b.scatter_moments = {0.1, 0.2, 0.3, 0.4};
+  return MaterialBank({a, b});
+}
+
+double CenterX(mfem::Mesh& mesh, const int e) {
+  mfem::Vector center;
+  mesh.GetElementCenter(e, center);
+  return center[0];
+}
+
+// The real Gmsh path: physical names -> attribute sets -> regions.
+TEST(CreateElementRegionsTest, ReadsGmshPhysicalGroups) {
+  mfem::Mesh mesh = TwoSquaresMesh();
+  ASSERT_GT(mesh.GetNE(), 0);
+
+  const mfem::Array<int> element_regions =
+      CreateElementRegions(kTwoSquaresRegionIds, mesh);
+
+  ASSERT_EQ(element_regions.Size(), mesh.GetNE());
+  int n_left = 0;
+  for (int e = 0; e < mesh.GetNE(); e++) {
+    const bool is_left = CenterX(mesh, e) < 1.0;
+    EXPECT_EQ(element_regions[e], is_left ? 0 : 1) << "e=" << e;
+    EXPECT_EQ(mesh.GetAttribute(e), is_left ? kLeftAttribute : kRightAttribute)
+        << "e=" << e;
+    n_left += is_left ? 1 : 0;
+  }
+  EXPECT_GT(n_left, 0);
+  EXPECT_LT(n_left, mesh.GetNE());
+}
+
+// The table is indexed by attribute - 1, for PWConstCoefficient. Attributes
+// that no element uses hold 0.
+TEST(GetTotalXSByAttributeTest, SizedAndIndexedByAttribute) {
+  mfem::Mesh mesh = TwoSquaresMesh();
+  ASSERT_GT(mesh.GetNE(), 0);
+  const MaterialBank material_bank = TwoGroupMaterials();
+  const mfem::Array<int> element_regions =
+      CreateElementRegions(kTwoSquaresRegionIds, mesh);
+
+  for (int g = 0; g < kNumGroups; g++) {
+    const mfem::Vector xs = GetTotalXSByAttribute(
+        mesh, element_regions, kTwoSquaresRegions, material_bank, g);
+    ASSERT_EQ(xs.Size(), kRightAttribute) << "g=" << g;
+    for (int i = 0; i < xs.Size(); i++) {
+      double expected = 0.0;
+      if (i == kLeftAttribute - 1) {
+        expected = material_bank.GetByID(1).total_xs[g];
+      } else if (i == kRightAttribute - 1) {
+        expected = material_bank.GetByID(0).total_xs[g];
+      }
+      EXPECT_EQ(xs[i], expected) << "g=" << g << " i=" << i;
+    }
+  }
+}
+
+// Issue #60: the PWConstCoefficient built from the table must give every
+// element the total cross section of its own material.
+TEST(GetTotalXSByAttributeTest, CoefficientGivesEachElementItsMaterial) {
+  mfem::Mesh mesh = TwoSquaresMesh();
+  ASSERT_GT(mesh.GetNE(), 0);
+  const MaterialBank material_bank = TwoGroupMaterials();
+  const mfem::Array<int> element_regions =
+      CreateElementRegions(kTwoSquaresRegionIds, mesh);
+
+  for (int g = 0; g < kNumGroups; g++) {
+    mfem::PWConstCoefficient total_xs(GetTotalXSByAttribute(
+        mesh, element_regions, kTwoSquaresRegions, material_bank, g));
+    for (int e = 0; e < mesh.GetNE(); e++) {
+      mfem::ElementTransformation* transformation =
+          mesh.GetElementTransformation(e);
+      const mfem::IntegrationPoint& center =
+          mfem::Geometries.GetCenter(mesh.GetElementBaseGeometry(e));
+      transformation->SetIntPoint(&center);
+      const int material_id = CenterX(mesh, e) < 1.0 ? 1 : 0;
+      EXPECT_EQ(total_xs.Eval(*transformation, center),
+                material_bank.GetByID(material_id).total_xs[g])
+          << "g=" << g << " e=" << e;
+    }
+  }
 }
 
 }  // namespace

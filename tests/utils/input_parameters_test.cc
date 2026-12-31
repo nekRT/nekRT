@@ -103,11 +103,14 @@ TEST(InputParameters, ReadsAngularTensorProduct) {
   EXPECT_EQ(angular.polar_quad_set.n_points, 4u);
   EXPECT_DOUBLE_EQ(angular.polar_quad_set.min, -1.0);
   EXPECT_DOUBLE_EQ(angular.polar_quad_set.max, 1.0);
+  EXPECT_FALSE(angular.polar_quad_set.is_periodic);
 
   EXPECT_EQ(angular.azimuthal_quad_set.type, QuadSetType::Trapezoid);
   EXPECT_EQ(angular.azimuthal_quad_set.n_points, 6u);
   EXPECT_DOUBLE_EQ(angular.azimuthal_quad_set.min, 0.0);
   EXPECT_DOUBLE_EQ(angular.azimuthal_quad_set.max, 2.0 * std::numbers::pi);
+  // The azimuth is periodic, so 0 and 2 pi are the same direction.
+  EXPECT_TRUE(angular.azimuthal_quad_set.is_periodic);
 }
 
 TEST(InputParameters, TensorProductRequiresBothQuadSets) {
