@@ -40,7 +40,7 @@ void ConstructFissionProduction(const mfem::BlockVector& flux_moments,
   const int n_groups = material_bank.n_groups();
   const int n_elements = element_materials.Size();
   const int nodes_per_element = fission_production.Size() / n_elements;
-  const double front_coeff = 1.0 / std::sqrt(4.0 * M_PI);
+  const double front_coeff = 1.0 / std::sqrt(kFourPi);
 
   fission_production = 0.0;
   for (int g_prime = 0; g_prime < n_groups; g_prime++) {
