@@ -138,6 +138,22 @@ TEST(InputParameters, QuadSetNeedsAtLeastOneDirection) {
       ParseInputString(Modified("n_directions: 4", "n_directions: -1")), Error);
 }
 
+// A closed rule has a node at each end of the interval.
+TEST(InputParameters, ClosedPolarQuadSetNeedsTwoDirections) {
+  for (const std::string type : {"trapezoid", "gauss_lobatto_legendre"}) {
+    const std::string set = "{ type: " + type + ", n_directions: ";
+    EXPECT_THROW(ParseInputString(Modified(
+                     "{ type: gauss_legendre, n_directions: 4", set + "1")),
+                 Error)
+        << type;
+    EXPECT_NO_THROW(ParseInputString(
+        Modified("{ type: gauss_legendre, n_directions: 4", set + "2")))
+        << type;
+  }
+  EXPECT_NO_THROW(
+      ParseInputString(Modified("n_directions: 4", "n_directions: 1")));
+}
+
 TEST(InputParameters, QuadSetMissingNDirectionsThrows) {
   const std::string what = ParseErrorMessage(Modified(
       "{ type: gauss_legendre, n_directions: 4 }", "{ type: gauss_legendre }"));
@@ -580,6 +596,22 @@ TEST(InputChecks, NonFiniteCrossSectionsThrow) {
   EXPECT_THROW(CheckMaterialParams({material}), Error);
 }
 
+TEST(InputChecks, InvalidFissionDataThrows) {
+  for (const double value : {std::numeric_limits<double>::quiet_NaN(),
+                             std::numeric_limits<double>::infinity(), -1.0}) {
+    MaterialParams material = MakeMaterial("m");
+    material.nu = {value};
+    EXPECT_THROW(CheckMaterialParams({material}), Error) << "nu " << value;
+    material = MakeMaterial("m");
+    material.fission_xs = {value};
+    EXPECT_THROW(CheckMaterialParams({material}), Error)
+        << "fission_xs " << value;
+    material = MakeMaterial("m");
+    material.chis = {value};
+    EXPECT_THROW(CheckMaterialParams({material}), Error) << "chi " << value;
+  }
+}
+
 TEST(InputChecks, ZeroCrossSectionsAreAllowed) {
   MaterialParams material = MakeMaterial("void_like");
   material.total_xs = {0.0};
@@ -597,9 +629,12 @@ TEST(InputChecks, MaterialNeedsGroupsAndMoments) {
   EXPECT_THROW(CheckMaterialParams({material}), Error);
 }
 
-TEST(InputChecks, EmptyListsAreValidForNamedBlocks) {
+TEST(InputChecks, AtLeastOneMaterialIsRequired) {
+  EXPECT_THROW(CheckMaterialParams({}), Error);
+}
+
+TEST(InputChecks, EmptyListsAreValidForOptionalBlocks) {
   EXPECT_NO_THROW(CheckBoundaryParams({}));
-  EXPECT_NO_THROW(CheckMaterialParams({}));
   EXPECT_NO_THROW(CheckSourceParams({}));
 }
 
