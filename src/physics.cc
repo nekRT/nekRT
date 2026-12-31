@@ -4,9 +4,6 @@
 #include "physics.h"
 
 #include <cmath>
-#include <linalg/blockvector.hpp>
-#include <linalg/vector.hpp>
-#include <vector>
 
 #include "materials/material.h"
 #include "materials/material_bank.h"

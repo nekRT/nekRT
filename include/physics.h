@@ -7,7 +7,6 @@
 #include <mfem.hpp>
 #include <vector>
 
-#include "materials/material.h"
 #include "materials/material_bank.h"
 #include "math/real_spherical_harmonics.h"
 #include "sources/source.h"
