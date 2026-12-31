@@ -107,12 +107,10 @@ int main(int argc, char** argv) {
     BlockVector new_source_moments(source_offsets);
 
     // Create angular flux moments
-    const int flux_moments_per_group =
-        input_params.solver_params.gmres_angular_flux_degree + 1;
     int n_flux_moments =
         input_params.solver_params.gmres_angular_flux_degree + 1;
     n_flux_moments *= n_flux_moments;
-    Array<int> angular_flux_offsets(n_groups * flux_moments_per_group + 1);
+    Array<int> angular_flux_offsets(n_groups * n_flux_moments + 1);
     for (auto i = 0; i < angular_flux_offsets.Size(); i++)
       angular_flux_offsets[i] = i * se_space.h1_space().GetVSize();
 
@@ -212,8 +210,8 @@ int main(int argc, char** argv) {
           ind_source = ind_sources.GetBlock(g);
           nekrt::ConstructFissionSource(
               old_angular_flux_moments, *se_space.element_restriction(), g,
-              simulation_monitor.k_eff, flux_moments_per_group,
-              element_materials, material_bank, phi00, fission_source);
+              simulation_monitor.k_eff, n_flux_moments, element_materials,
+              material_bank, phi00, fission_source);
           for (auto n = 0; n < angular_quad_set.n_nodes; n++) {
             nekrt::ConstructScatterSource(
                 scatter_source, old_source_moments, spherical_harmonics, g, n,
