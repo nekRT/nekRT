@@ -73,7 +73,7 @@ mfem::Array<int> CreateElementRegions(
  */
 mfem::Vector GetTotalXSByAttribute(const mfem::Mesh& mesh,
                                    const mfem::Array<int>& element_regions,
-                                   const std::vector<Region> regions,
+                                   const std::vector<Region>& regions,
                                    const MaterialBank& material_bank,
                                    const int group);
 
