@@ -136,8 +136,9 @@ int main(int argc, char** argv) {
     // preallocate solution, source vectors
     mfem::Vector total_source(se_space.l2_space().GetVSize());
     mfem::Vector fission_source(se_space.l2_space().GetVSize());
-    mfem::Vector ind_source(se_space.l2_space().GetVSize());
     mfem::Vector scatter_source(se_space.l2_space().GetVSize());
+    mfem::Vector ind_source;  // this will just be a reference later, so no need
+                              // to allocate memory
 
     mfem::Vector psi(
         se_space.h1_space().GetVSize());  // H1 (continuous) flux vector
@@ -146,7 +147,6 @@ int main(int argc, char** argv) {
 
     total_source = 0.0;
     fission_source = 0.0;
-    ind_source = 0.0;
     scatter_source = 0.0;
     psi = 0.0;
     phi00 = 0.0;
@@ -207,7 +207,7 @@ int main(int argc, char** argv) {
         new_angular_flux_moments = 0.0;
 
         for (auto g = 0; g < n_groups; g++) {
-          ind_source = ind_sources.GetBlock(g);
+          ind_source.MakeRef(ind_sources.GetBlock(g), 0);
           nekrt::ConstructFissionSource(
               old_angular_flux_moments, *se_space.element_restriction(), g,
               simulation_monitor.k_eff, n_flux_moments, element_materials,
