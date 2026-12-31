@@ -3,11 +3,6 @@
 
 #include "regions/region.h"
 
-#include <linalg/vector.hpp>
-#include <string>
-#include <unordered_map>
-#include <vector>
-
 #include "mesh/attributes.h"
 #include "utils/errors.h"
 #include "utils/input_parameters.h"
