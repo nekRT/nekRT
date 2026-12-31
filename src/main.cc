@@ -262,9 +262,10 @@ int main(int argc, char** argv) {
             gmres.Mult(rhs, psi);
             nekrt::NekRTError(!gmres.GetConverged(), "GMRES did not converge.");
 
-            nekrt::UpdateFluxMoments(new_angular_flux_moments, n, g,
-                                     spherical_harmonics, angular_quad_set, psi,
-                                     n_flux_moments - 1);
+            nekrt::UpdateFluxMoments(
+                new_angular_flux_moments, n, g, spherical_harmonics,
+                angular_quad_set, psi,
+                input_params.solver_params.gmres_angular_flux_degree);
             se_space.element_restriction()->Mult(psi, psi_e);
             nekrt::UpdateScatterMoments(
                 new_source_moments, n, g, spherical_harmonics, angular_quad_set,
