@@ -35,11 +35,11 @@ void ConstructScatterSource(mfem::Vector& scatter_source,
                             const int group, const size_t n, const int degree);
 
 /**
- * @brief Constructs the isotropic fission source for an energy group on the
- * element-local (L2) nodes:
+ * @brief Constructs the isotropic fission production term. Since only the chi
+ * value changes per energy group, we precompute the values:
  *
  * \f[
- * q^g_{fission}[e,j] = \frac{\chi^g_e}{\sqrt{4\pi}k_{eff}}\sum_{g'}
+ * q^g_{fission}[e,j] = \frac{1}{\sqrt{4\pi}} \sum_{g'}
  * \nu\Sigma_{f,e}^{g'}\phi^{g'}_{00}[e,j]
  * \f]
  *
@@ -50,21 +50,44 @@ void ConstructScatterSource(mfem::Vector& scatter_source,
  * `g * n_flux_moments + lm` is moment lm of group g. Only the 00 moments are
  * used.
  * @param element_restriction H1 to element-node (L2 GLL, lexicographic) map
- * @param group Group the source is born into
- * @param k_eff Current k-effective value in simulation
  * @param n_flux_moments Number of flux moments per group, (L_phi + 1)^2
  * @param element_materials Material index of each element
  * @param material_bank Material bank for simulation
  * @param phi00_e Workspace of the L2 size, overwritten
- * @param fission_source L2-sized source vector to overwrite
+ * @param fission_production L2-sized production vector to overwrite
  */
-void ConstructFissionSource(const mfem::BlockVector& flux_moments,
-                            const mfem::Operator& element_restriction,
+void ConstructFissionProduction(const mfem::BlockVector& flux_moments,
+                                const mfem::Operator& element_restriction,
+                                const int n_flux_moments,
+                                const mfem::Array<int>& element_materials,
+                                const MaterialBank& material_bank,
+                                mfem::Vector& phi00_e,
+                                mfem::Vector& fission_production);
+
+/**
+ * @brief Constructs the isotropic fission source for an energy group on the
+ * element-local (L2) nodes:
+ *
+ * \f[
+ * q^g_{fission}[e,j] = \frac{\chi^g_e}{k_{eff}}\sum_{g'}
+ * \nu\Sigma_{f,e}^{g'}\phi^{g'}_{00}[e,j]
+ * \f]
+ *
+ * Each element uses the cross sections of its own material, so the source is
+ * exact at material interfaces. Note that the terms in the sum have been
+ * precomputed using ConstructFissionProduction.
+ *
+ * @param fission_production Vector of total fission production
+ * @param group Energy group the source is born into
+ * @param k_eff Current k-effective value in the simulation
+ * @param element_materials Material index of each element
+ * @param material_bank Material bank for simulation
+ * @param fission_source L2-size source vector to overwrite
+ */
+void ConstructFissionSource(const mfem::Vector& fission_production,
                             const int group, const double k_eff,
-                            const int n_flux_moments,
                             const mfem::Array<int>& element_materials,
                             const MaterialBank& material_bank,
-                            mfem::Vector& phi00_e,
                             mfem::Vector& fission_source);
 
 /**

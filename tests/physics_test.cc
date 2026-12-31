@@ -388,7 +388,7 @@ TEST(UpdateScatterMoments, RoundTripMatchesLegendreScatteringSource) {
 }
 
 // ---------------------------------------------------------------------------
-// ConstructFissionSource:
+// ConstructFissionProduction followed by ConstructFissionSource:
 // q^g_fission[e, j] = chi^g_e / (sqrt(4 pi) k) sum_g' nuSigma_f,e^g'
 //                     phi^g'_{00,outer}[e, j]
 // ---------------------------------------------------------------------------
@@ -426,12 +426,16 @@ TEST(ConstructFissionSource, UsesEachElementsMaterialAndOnlyPhi00) {
   }
 
   mfem::Vector workspace(l2_size);
+  mfem::Vector production(l2_size);
+  production = 99.0;
+  ConstructFissionProduction(phi_outer, restriction, n_phi_moments,
+                             element_materials, material_bank, workspace,
+                             production);
   mfem::Vector q_fission(l2_size);
   for (int g = 0; g < kNumGroups; g++) {
     q_fission = 99.0;
-    ConstructFissionSource(phi_outer, restriction, g, k_eff, n_phi_moments,
-                           element_materials, material_bank, workspace,
-                           q_fission);
+    ConstructFissionSource(production, g, k_eff, element_materials,
+                           material_bank, q_fission);
     ASSERT_EQ(q_fission.Size(), l2_size);
     for (int e = 0; e < mesh.GetNE(); e++) {
       const Material& material = material_bank.GetByID(element_materials[e]);

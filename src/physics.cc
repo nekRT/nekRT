@@ -30,20 +30,19 @@ void ConstructScatterSource(mfem::Vector& scatter_source,
   }
 }
 
-void ConstructFissionSource(const mfem::BlockVector& flux_moments,
-                            const mfem::Operator& element_restriction,
-                            const int group, const double k_eff,
-                            const int n_flux_moments,
-                            const mfem::Array<int>& element_materials,
-                            const MaterialBank& material_bank,
-                            mfem::Vector& phi00_e,
-                            mfem::Vector& fission_source) {
+void ConstructFissionProduction(const mfem::BlockVector& flux_moments,
+                                const mfem::Operator& element_restriction,
+                                const int n_flux_moments,
+                                const mfem::Array<int>& element_materials,
+                                const MaterialBank& material_bank,
+                                mfem::Vector& phi00_e,
+                                mfem::Vector& fission_production) {
   const int n_groups = material_bank.n_groups();
   const int n_elements = element_materials.Size();
-  const int nodes_per_element = fission_source.Size() / n_elements;
-  const double front_coeff = 1.0 / (std::sqrt(4.0 * M_PI) * k_eff);
+  const int nodes_per_element = fission_production.Size() / n_elements;
+  const double front_coeff = 1.0 / std::sqrt(4.0 * M_PI);
 
-  fission_source = 0.0;
+  fission_production = 0.0;
   for (int g_prime = 0; g_prime < n_groups; g_prime++) {
     // phi^{g'}_00 at every H1 dof is block (g', lm = 0). Copy it onto element
     // nodes so each element can apply its own material's cross sections.
@@ -51,12 +50,31 @@ void ConstructFissionSource(const mfem::BlockVector& flux_moments,
                              phi00_e);
     for (int e = 0; e < n_elements; e++) {
       const Material& material = material_bank.GetByID(element_materials[e]);
-      const double coeff = front_coeff * GetChi(group, material) *
-                           GetNuSigmaF(g_prime, material);
+      const double production_coeff = GetNuSigmaF(g_prime, material);
       for (int j = 0; j < nodes_per_element; j++) {
         const int i = e * nodes_per_element + j;
-        fission_source[i] += coeff * phi00_e[i];
+        fission_production[i] += production_coeff * phi00_e[i] * front_coeff;
       }
+    }
+  }
+}
+
+void ConstructFissionSource(const mfem::Vector& fission_production,
+                            const int group, const double k_eff,
+                            const mfem::Array<int>& element_materials,
+                            const MaterialBank& material_bank,
+                            mfem::Vector& fission_source) {
+  const int n_elements = element_materials.Size();
+  const int nodes_per_element = fission_source.Size() / n_elements;
+
+  fission_source = 0.0;
+
+  for (int e = 0; e < n_elements; e++) {
+    const Material& material = material_bank.GetByID(element_materials[e]);
+    const double coeff = GetChi(group, material) / k_eff;
+    for (int j = 0; j < nodes_per_element; j++) {
+      const int i = e * nodes_per_element + j;
+      fission_source[i] += coeff * fission_production[i];
     }
   }
 }

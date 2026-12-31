@@ -149,6 +149,7 @@ int main(int argc, char** argv) {
     // preallocate solution, source vectors
     mfem::Vector total_source(se_space.l2_space().GetVSize());
     mfem::Vector fission_source(se_space.l2_space().GetVSize());
+    mfem::Vector fission_production(se_space.l2_space().GetVSize());
     mfem::Vector scatter_source(se_space.l2_space().GetVSize());
     mfem::Vector ind_source;  // this will just be a reference later, so no need
                               // to allocate memory
@@ -160,6 +161,7 @@ int main(int argc, char** argv) {
 
     total_source = 0.0;
     fission_source = 0.0;
+    fission_production = 0.0;
     scatter_source = 0.0;
     psi = 0.0;
     phi00 = 0.0;
@@ -234,9 +236,8 @@ int main(int argc, char** argv) {
           PWConstCoefficient total_xs_coeff(nekrt::GetTotalXSByAttribute(
               mesh, element_regions, regions, material_bank, g));
           nekrt::ConstructFissionSource(
-              old_angular_flux_moments, *se_space.element_restriction(), g,
-              simulation_monitor.k_eff, n_flux_moments, element_materials,
-              material_bank, phi00, fission_source);
+              fission_production, g, simulation_monitor.k_eff,
+              element_materials, material_bank, fission_source);
           for (auto n = 0; n < angular_quad_set.n_nodes; n++) {
             nekrt::ConstructScatterSource(
                 scatter_source, old_source_moments, spherical_harmonics, g, n,
@@ -310,7 +311,7 @@ int main(int argc, char** argv) {
         nekrt::PrintSourceIterationRow(nekrt::ScatterIterationRow{
             iteration, q_change, simulation_monitor.scatter_source_error});
         nekrt::NekRTError(
-            iteration > max_iterations &&
+            iteration >= max_iterations &&
                 simulation_monitor.scatter_source_error > source_iter_tol,
             "Source iterations did not converge in max_iterations.");
       }
@@ -334,9 +335,13 @@ int main(int argc, char** argv) {
       summary.has_outer_error = true;
       summary.outer_error = simulation_monitor.fission_source_error;
       nekrt::NekRTError(
-          summary.outer_iterations > max_iterations &&
+          summary.outer_iterations >= max_iterations &&
               simulation_monitor.fission_source_error > source_iter_tol,
           "Fission source did not converge in max_iterations.");
+      nekrt::ConstructFissionProduction(new_angular_flux_moments,
+                                        *se_space.element_restriction(),
+                                        n_flux_moments, element_materials,
+                                        material_bank, phi00, fission_source);
     }
 
     // Write the scalar flux of each group, phi^g = sqrt(4 pi) phi^g_00.
