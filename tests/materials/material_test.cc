@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "../tests/constants.h"
+#include "regions/region.h"
 #include "utils/input_parameters.h"
 
 namespace nekrt {
@@ -127,6 +128,23 @@ TEST(MaterialsMaterial, IsFissileIsTrueWhenOnlyOneGroupFissions) {
   material.fission_xs = {0.0, 0.1};
   material.chis = {1.0, 0.0};
   EXPECT_TRUE(IsFissile(material));
+}
+
+TEST(CreateElementMaterialsTest, MapsEachElementToItsRegionsMaterial) {
+  // Region and material ids are crossed so that mixing them up shows up.
+  const std::vector<Region> regions = {{/*material_id=*/2, /*source_id=*/-1},
+                                       {/*material_id=*/0, /*source_id=*/1},
+                                       {/*material_id=*/1, /*source_id=*/0}};
+  const mfem::Array<int> element_regions({1, 0, 2, 1});
+
+  const mfem::Array<int> element_materials =
+      CreateElementMaterials(element_regions, regions);
+
+  ASSERT_EQ(element_materials.Size(), 4);
+  EXPECT_EQ(element_materials[0], 0);
+  EXPECT_EQ(element_materials[1], 2);
+  EXPECT_EQ(element_materials[2], 1);
+  EXPECT_EQ(element_materials[3], 0);
 }
 
 }  // namespace nekrt

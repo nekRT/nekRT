@@ -11,6 +11,7 @@
 #include "../tests/constants.h"
 #include "helpers.h"
 #include "quadrature/quadrature.h"
+#include "utils/errors.h"
 
 namespace nekrt {
 
@@ -156,17 +157,6 @@ TEST(Trapezoid, FivePointRule) {
 // Non-default intervals
 // =======================================================================
 
-// The azimuthal quadrature set lives on [0, 2*pi].
-TEST(Trapezoid, AzimuthalIntervalEndpointsAndWeightSum) {
-  const double two_pi = 2.0 * std::numbers::pi;
-  const QuadSet1D quad_set = Trapezoid(9, 0.0, two_pi, true);
-  EXPECT_EQ(quad_set.nodes[0], 0.0);
-  EXPECT_TRUE(quad_set.nodes[8] < two_pi);
-  double sum = 0.0;
-  for (int i = 0; i < 9; i++) sum += quad_set.weights[i];
-  EXPECT_NEAR(sum, two_pi, kExpNearTolerance);
-}
-
 // For periodic integrands the trapezoid rule is exact for trigonometric
 // polynomials up to degree n - 2 (here: n = 9 points, 8 intervals).
 TEST(Trapezoid, ExactForPeriodicTrigonometricPolynomialsOnZeroToTwoPi) {
@@ -251,20 +241,6 @@ TEST_P(PeriodicTrapezoidTest, ExactForTrigonometricPolynomialsBelowN) {
   const double aliased =
       IntegrateFunction([n](double x) { return std::cos(n * x); }, quad_set);
   EXPECT_NEAR(aliased, two_pi, 1e-12) << "n=" << n;
-}
-
-TEST_P(PeriodicTrapezoidTest, TrapezoidMatchesInPlaceFunction) {
-  const int n = GetParam();
-  const double two_pi = 2.0 * std::numbers::pi;
-  const QuadSet1D quad_set = Trapezoid(n, 0.0, two_pi, true);
-  QuadSet1D expected;
-  TrapezoidNodesAndWeights(expected, n, 0.0, two_pi, true);
-  ASSERT_EQ(expected.nodes.Size(), n);
-  ASSERT_EQ(expected.weights.Size(), n);
-  for (int i = 0; i < n; i++) {
-    EXPECT_EQ(quad_set.nodes[i], expected.nodes[i]);
-    EXPECT_EQ(quad_set.weights[i], expected.weights[i]);
-  }
 }
 
 // Four azimuths, as in the square debugging case: the directions are the

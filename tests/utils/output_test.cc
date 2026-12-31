@@ -223,19 +223,76 @@ TEST(UtilsOutput, PrintSourceIterationRow) {
             FormatSourceIterationRow(eigenvalue, scatter));
 }
 
-// The end-of-run sections only report values, so only check that they print.
+TEST(UtilsOutput, FormatExport) {
+  ExportInfo export_info;
+  export_info.directory = "output/lathrop";
+  export_info.fields = {"scalar_flux_g0", "scalar_flux_g1"};
+  const std::string section = FormatExport(export_info);
+  EXPECT_TRUE(section.starts_with(FormatBanner("EXPORT")));
+  EXPECT_NE(section.find(FormatField("Format", "vtu")), std::string::npos);
+  EXPECT_NE(section.find(FormatField("Directory", "output/lathrop")),
+            std::string::npos);
+  EXPECT_NE(
+      section.find(FormatField("Fields", "scalar_flux_g0, scalar_flux_g1")),
+      std::string::npos);
+}
+
+// Every value differs, so a value printed under the wrong label shows up.
+TEST(UtilsOutput, FormatRunSummary) {
+  RunSummary summary;
+  summary.outer_iterations = 3;
+  summary.scatter_iterations = 40;
+  summary.max_scatter_iterations = 25;
+  summary.tolerance = 1.0e-8;
+  summary.scatter_error = 2.5e-9;
+  summary.has_outer_error = true;
+  summary.outer_error = 7.5e-9;
+  summary.transport_solves = 640;
+  summary.gmres_iterations = 9000;
+  summary.max_gmres_iterations = 31;
+  summary.setup_time = 0.5;
+  summary.iteration_time = 12.25;
+  summary.output_time = 0.125;
+  summary.total_time = 12.875;
+
+  const std::string section = FormatRunSummary(summary);
+  EXPECT_TRUE(section.starts_with(FormatBanner("RUN SUMMARY")));
+  for (const std::string& line :
+       {FormatField("Run Mode", "fixed_source"),
+        FormatField("Outer Iter.", "3"),
+        FormatField("Scatter Iter.", "40 total, 25 max per outer"),
+        FormatField("Scatter Error", "2.500000e-09 (tol 1.000000e-08)"),
+        FormatField("Outer Error", "7.500000e-09 (tol 1.000000e-08)"),
+        FormatField("Transport Solves", "640"),
+        FormatField("GMRES Iter.", "9000 total, 31 max per solve"),
+        FormatField("Setup Time", "0.500 s"),
+        FormatField("Iteration Time", "12.250 s"),
+        FormatField("Output Time", "0.125 s"),
+        FormatField("Total Time", "12.875 s")}) {
+    EXPECT_NE(section.find(line), std::string::npos) << line << section;
+  }
+}
+
+// Without fission there is no outer error to report.
+TEST(UtilsOutput, FormatRunSummaryWithoutFission) {
+  RunSummary summary;
+  summary.has_outer_error = false;
+  EXPECT_NE(FormatRunSummary(summary).find(
+                FormatField("Outer Error", "none (no fission)")),
+            std::string::npos);
+}
+
 TEST(UtilsOutput, PrintExport) {
   testing::internal::CaptureStdout();
   PrintExport(ExportInfo{});
-  EXPECT_NE(testing::internal::GetCapturedStdout().find("EXPORT"),
-            std::string::npos);
+  EXPECT_EQ(testing::internal::GetCapturedStdout(), FormatExport(ExportInfo{}));
 }
 
 TEST(UtilsOutput, PrintRunSummary) {
   testing::internal::CaptureStdout();
   PrintRunSummary(RunSummary{});
-  EXPECT_NE(testing::internal::GetCapturedStdout().find("RUN SUMMARY"),
-            std::string::npos);
+  EXPECT_EQ(testing::internal::GetCapturedStdout(),
+            FormatRunSummary(RunSummary{}));
 }
 
 }  // namespace nekrt

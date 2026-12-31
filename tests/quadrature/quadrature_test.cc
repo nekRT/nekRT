@@ -57,6 +57,31 @@ TEST(Integrate, MismatchedSizesThrow) {
 #endif
 
 // =======================================================================
+// PolarToRectangular
+// =======================================================================
+
+// The azimuth is measured from +x towards +y, the polar angle from +z.
+TEST(PolarToRectangular, MatchesKnownDirections) {
+  const double pi = std::numbers::pi;
+  struct Direction {
+    double azimuth, polar, x, y, z;
+  };
+  const std::vector<Direction> directions = {
+      {0.0, pi / 2.0, 1.0, 0.0, 0.0},
+      {pi / 2.0, pi / 2.0, 0.0, 1.0, 0.0},
+      {0.3, 0.0, 0.0, 0.0, 1.0},
+      {0.3, pi, 0.0, 0.0, -1.0},
+      {pi / 6.0, pi / 3.0, 0.75, std::sqrt(3.0) / 4.0, 0.5}};
+  for (const Direction& d : directions) {
+    const mfem::Vector omega = PolarToRectangular(d.azimuth, d.polar);
+    ASSERT_EQ(omega.Size(), 3);
+    EXPECT_NEAR(omega[0], d.x, kExpNearTolerance);
+    EXPECT_NEAR(omega[1], d.y, kExpNearTolerance);
+    EXPECT_NEAR(omega[2], d.z, kExpNearTolerance);
+  }
+}
+
+// =======================================================================
 // Create2DQuadSet
 // =======================================================================
 
